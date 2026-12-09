@@ -27,7 +27,7 @@ export async function axe() {
      website has proven nothing — see lib/served.mjs. */
   await assertServingDist(BASE);
 
-  const page = await connect(9401, 'outredge-verify-axe');
+  const page = await connect('axe');
   await page.send('Page.enable');
   await page.send('Runtime.enable');
 

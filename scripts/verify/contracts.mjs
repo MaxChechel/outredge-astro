@@ -14,6 +14,7 @@ import { join } from 'node:path';
 import { result, line, passed } from './lib/report.mjs';
 import { ensureBuild, servedFiles } from './lib/builds.mjs';
 import { isMain } from './lib/main.mjs';
+import { PAGES } from './lib/cdp.mjs';
 
 const DIST = process.env.DIST ?? 'dist';
 
@@ -736,8 +737,123 @@ function notFoundPageShips() {
   return { checks, failures, notes };
 }
 
+/**
+ * B14 — THE SWEPT PAGE LIST COVERS WHAT THE BUILD EMITS.
+ *
+ * Every rendered check — sweep, keyboard, reveal, axe — walks `PAGES` in
+ * lib/cdp.mjs, a hand-kept list. A page missing from it is a page whose
+ * overflow, focus rings and accessibility nobody has looked at, and the list
+ * asked to be extended with a "PROJECT: extend" note and nothing else. On the
+ * first project built from this template, adding three product pages to it
+ * failed the sweep twice at once on overflow that had shipped unseen.
+ *
+ * Read from dist/ (the styleguide build, which emits every route): each page is
+ * matched to the src/pages route that drew it. A STATIC route must be in PAGES
+ * itself. A DYNAMIC route (`[slug]`, `[...rest]`) is a family: at least one of
+ * its pages must be in PAGES, because the family shares a template and one
+ * member exercises it — which members, so that every shape is covered, is the
+ * list's own comment to make. Host and data files (robots, sitemap) are not
+ * pages and are skipped.
+ */
+function sweptPagesCoverTheBuild() {
+  const notes = [];
+  let checks = 0;
+  let failures = 0;
+
+  const routeFiles = [];
+  const walkPages = (dir) => {
+    for (const entry of readdirSync(dir)) {
+      const full = join(dir, entry);
+      if (statSync(full).isDirectory()) walkPages(full);
+      else if (/\.(astro|md|mdx)$/.test(entry)) routeFiles.push(full.slice('src/pages/'.length));
+    }
+  };
+  walkPages('src/pages');
+
+  /* A route file → the URL path pattern it draws. `_styleguide.astro` is
+     routed as /styleguide by the gate in astro.config.mjs, not by Astro's
+     filename rule; every other `_` file is unrouted (TEMPLATE-NOTES C34). */
+  const routes = routeFiles
+    .map((file) => {
+      const name = file.replace(/\.(astro|md|mdx)$/, '').replace(/(^|\/)index$/, '$1');
+      if (name === '_styleguide') return { file, path: '/styleguide', dynamic: false };
+      if (name.split('/').some((seg) => seg.startsWith('_'))) return null;
+      const path = '/' + name;
+      const dynamic = /\[/.test(name);
+      const re = new RegExp(
+        '^' +
+          path
+            .split('/')
+            .map((seg) => (/^\[\.\.\./.test(seg) ? '.+' : /^\[/.test(seg) ? '[^/]+' : seg.replace(/[.*+?^${}()|\\]/g, '\\$&')))
+            .join('/') +
+          '$',
+      );
+      return { file, path, dynamic, re };
+    })
+    .filter(Boolean);
+
+  const emitted = servedFiles(DIST)
+    .filter((f) => f.endsWith('.html'))
+    .map(pagePath)
+    .map((p) => (p.length > 1 ? p.replace(/\/$/, '') : p));
+
+  checks++;
+  if (!emitted.length) {
+    failures++;
+    notes.push(`dist/ emits no pages — run \`npm run build:styleguide\` first.`);
+    return { checks, failures, notes };
+  }
+
+  const swept = new Set(PAGES);
+  const families = new Map();
+  for (const page of emitted) {
+    checks++;
+    const route = routes.find((r) => !r.dynamic && r.path === page) ?? routes.find((r) => r.dynamic && r.re.test(page));
+    if (!route) {
+      failures++;
+      notes.push(`dist/ emits ${page}, and no file in src/pages accounts for it — the route table here is out of date.`);
+      continue;
+    }
+    if (route.dynamic) {
+      if (!families.has(route.file)) families.set(route.file, []);
+      families.get(route.file).push(page);
+      continue;
+    }
+    if (!swept.has(page)) {
+      failures++;
+      notes.push(
+        `${page} is built (src/pages/${route.file}) and nothing sweeps it — add it to PAGES in scripts/verify/lib/cdp.mjs.`,
+      );
+    }
+  }
+  for (const [file, members] of families) {
+    if (!members.some((m) => swept.has(m))) {
+      failures++;
+      notes.push(
+        `src/pages/${file} builds ${members.length} page(s) (${members.slice(0, 3).join(', ')}${members.length > 3 ? ' …' : ''}) ` +
+          'and PAGES names none of them — add at least one of each shape the family renders.',
+      );
+    }
+  }
+  for (const page of PAGES) {
+    checks++;
+    if (!emitted.includes(page)) {
+      failures++;
+      notes.push(`PAGES names ${page}, which dist/ does not emit — the rendered checks would measure an error page.`);
+    }
+  }
+
+  if (!failures) {
+    notes.push(
+      `${emitted.length} page(s) emitted, ${PAGES.length} swept; ${families.size} dynamic route famil${families.size === 1 ? 'y' : 'ies'}`,
+    );
+  }
+  return { checks, failures, notes };
+}
+
 const CONTRACTS = [
   ['form ships disabled (§8)', formShipsDisabled],
+  ['swept pages cover the build', sweptPagesCoverTheBuild],
   ['404 page ships', notFoundPageShips],
   ['`as` reserved for Section (§4.2)', asPropReservedForSection],
   ['`slot` reserved by Astro', slotPropReserved],

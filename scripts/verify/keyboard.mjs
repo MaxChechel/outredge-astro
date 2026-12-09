@@ -167,7 +167,7 @@ const IMPOSTORS = `(() => {
 export async function keyboard() {
   await assertServingDist(BASE);
 
-  const page = await connect(9402, 'outredge-verify-keyboard');
+  const page = await connect('keyboard');
   await page.send('Page.enable');
   await page.send('Runtime.enable');
   await page.send('Emulation.setDeviceMetricsOverride', {
