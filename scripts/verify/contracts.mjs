@@ -681,8 +681,64 @@ function slotPropReserved() {
   return { checks, failures, notes };
 }
 
+/**
+ * A10 — EVERY BUILD THAT SHIPS HAS A 404 PAGE, AND IT IS NOT INDEXED.
+ *
+ * Without `404.html`, Cloudflare Pages treats the site as a single-page app and
+ * answers any unknown path with the home page and a 200: unlimited duplicate
+ * home pages, and crawlers parsing it as whatever file they asked for. The
+ * template shipped without one; the first site built from it found out from
+ * PageSpeed. Nothing renders wrong when the page is missing — there is simply a
+ * file the host looks for and does not find — so it is asserted here.
+ *
+ * Three things per build: the file exists, it says noindex, and the sitemap
+ * does not list it. The 404 STATUS is a fact about the host and is checkable
+ * only after a deploy; that is a launch checklist item, not this contract.
+ */
+function notFoundPageShips() {
+  const notes = [];
+  let checks = 0;
+  let failures = 0;
+
+  for (const build of shippedBuilds()) {
+    if (!build.ok) {
+      checks++;
+      failures++;
+      notes.push(`${build.name}: build failed — ${build.log}`);
+      continue;
+    }
+    const page = join(build.dir, '404.html');
+    checks++;
+    if (!existsSync(page)) {
+      failures++;
+      notes.push(
+        `${build.name}: no 404.html — Cloudflare Pages will answer every unknown URL with the home page and a 200. ` +
+          'Restore src/pages/404.astro.',
+      );
+      continue;
+    }
+    checks++;
+    const html = readFileSync(page, 'utf8');
+    const robots = tags(html, 'meta').find((t) => attr(t, 'name') === 'robots');
+    if (!robots || !/noindex/.test(attr(robots, 'content') ?? '')) {
+      failures++;
+      notes.push(`${build.name}: 404.html does not carry <meta name="robots" content="noindex"> — an error page must never be indexed.`);
+    }
+    checks++;
+    const sitemap = existsSync(join(build.dir, 'sitemap.xml')) ? readFileSync(join(build.dir, 'sitemap.xml'), 'utf8') : '';
+    if (/<loc>[^<]*\/404<\/loc>/.test(sitemap)) {
+      failures++;
+      notes.push(`${build.name}: sitemap.xml lists /404.`);
+    }
+  }
+
+  if (!failures) notes.push(`${checks / 3} build(s): 404.html present, noindexed, absent from the sitemap`);
+  return { checks, failures, notes };
+}
+
 const CONTRACTS = [
   ['form ships disabled (§8)', formShipsDisabled],
+  ['404 page ships', notFoundPageShips],
   ['`as` reserved for Section (§4.2)', asPropReservedForSection],
   ['`slot` reserved by Astro', slotPropReserved],
   ['production omits styleguide (§2.4)', productionOmitsStyleguide],
