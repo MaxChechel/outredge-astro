@@ -1,15 +1,17 @@
 ---
 import Logo from '../atoms/Logo.astro';
 import Button from '../atoms/Button.astro';
-import { navigation, isGroup } from '../../data/navigation';
+import { isGroup } from '../../data/navigation';
+import { getLabels, getNavigation } from '../../lib/site';
 import { SITE } from '../../consts';
 import { canonicalPath } from '../../lib/urls';
 
 /**
  * Site navigation (§4.3).
  *
- * ONE NAV TREE means one source of truth for the links — `src/data/navigation.ts`
- * — not one DOM node rendered twice. The desktop bar and the mobile panel are
+ * ONE NAV TREE means one source of truth for the links — `nav` in
+ * src/content/site/site.md, read through src/lib/site.ts — not one DOM node
+ * rendered twice. The desktop bar and the mobile panel are
  * structurally different on purpose, because the interaction is: a mega menu is a
  * button-and-panel disclosure on desktop, and on mobile the same columns FOLD
  * INTO the menu as labelled sub-lists with no extra JavaScript at all. What is
@@ -42,12 +44,15 @@ const isCurrent = (href: string): boolean => {
 const groupIsCurrent = (group: { columns: readonly { links: readonly { href: string }[] }[] }): boolean =>
   group.columns.some((column) => column.links.some((link) => isCurrent(link.href)));
 
+const navigation = await getNavigation();
+const labels = await getLabels();
+
 const linkClass =
   'text-sm text-secondary transition-colors duration-spring-soft ease-spring-soft ' +
   'hover:text-primary aria-[current=page]:text-primary';
 ---
 
-<a href="#main" class="skip-link text-sm">Skip to main content</a>
+<a href="#main" class="skip-link text-sm">{labels.skipLink}</a>
 
 {/* The rule under the nav spans the full viewport; the container starts inside
      it, so the hairline is not interrupted by the gutter. `sticky` also makes
@@ -136,7 +141,7 @@ const linkClass =
       )}
 
       <div class="hidden lg:block">
-        <Button href={SITE.contactHref} variant="secondary" size="sm">Contact</Button>
+        <Button href={SITE.contactHref} variant="secondary" size="sm">{labels.contact}</Button>
       </div>
 
       {/* Mobile disclosure. Same source, folded: a group's columns become
@@ -146,7 +151,7 @@ const linkClass =
         <summary
           class="h-control-md w-control-md border-line flex cursor-pointer list-none items-center justify-center rounded-sm border"
         >
-          <span class="sr-only">Menu</span>
+          <span class="sr-only">{labels.menu}</span>
           <span class="nav-burger" aria-hidden="true"></span>
         </summary>
 
@@ -190,7 +195,7 @@ const linkClass =
                 )
               }
               <li class="pt-xs">
-                <Button href={SITE.contactHref} variant="secondary" size="sm">Contact</Button>
+                <Button href={SITE.contactHref} variant="secondary" size="sm">{labels.contact}</Button>
               </li>
             </ul>
           </div>

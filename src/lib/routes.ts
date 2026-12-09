@@ -1,4 +1,4 @@
-import { isNoindexed } from '../consts';
+import { isNoindexedPath, pageIndex } from './site';
 
 /**
  * The pages a crawler is told about — ONE list, read by `sitemap.xml` and
@@ -11,24 +11,36 @@ import { isNoindexed } from '../consts';
  * one learns a new exclusion and the other does not, the sitemap and llms.txt
  * disagree about which pages exist.
  *
- * Excluded, and why:
- * - underscore-prefixed files, and anything under a `_` directory — not routes
- *   (that is how the styleguide is gated);
- * - dynamic routes — they cannot be enumerated from a filename. PROJECT: a
- *   collection-driven route contributes its own entries, derived from its
- *   adapter, at each consumer (see sitemap.xml.ts);
- * - 404 — a crawler should find it by getting a 404, not by being told;
- * - every noindexed path — the same list BaseLayout emits the robots meta from.
- *   A page told not to be indexed and then listed is a page giving a crawler two
- *   contradictory instructions.
+ * Two sources, both derived:
+ * - the page FILES in src/pages/, minus underscore-prefixed files and anything
+ *   under a `_` directory (not routes — that is how the styleguide is gated),
+ *   dynamic routes (they cannot be enumerated from a filename) and 404 (a
+ *   crawler should find it by getting a 404, not by being told);
+ * - the pages added AS CONTENT (`slug` entries in src/content/pages/), which
+ *   src/pages/[slug].astro builds — from the same adapter, so a page that
+ *   exists is listed and a page that is listed exists. PROJECT: another
+ *   collection-driven route contributes its entries here the same way.
+ *
+ * Then every noindexed path comes out, by THE ONE RULE BaseLayout's robots tag
+ * reads (`isNoindexedPath`). A page told not to be indexed and then listed is a
+ * page giving a crawler two contradictory instructions.
  */
 const pageModules = import.meta.glob('../pages/**/*.astro');
 
-export const indexedPaths: readonly string[] = Object.keys(pageModules)
+const filePaths: readonly string[] = Object.keys(pageModules)
   .map((file) => file.replace(/^\.\.\/pages\//, '').replace(/\.astro$/, ''))
   .filter((name) => !name.split('/').some((segment) => segment.startsWith('_')))
   .filter((name) => !name.includes('['))
   .filter((name) => name !== '404')
-  .map((name) => (name === 'index' ? '/' : `/${name.replace(/\/index$/, '')}`))
-  .filter((path) => !isNoindexed(path))
-  .sort();
+  .map((name) => (name === 'index' ? '/' : `/${name.replace(/\/index$/, '')}`));
+
+let paths: Promise<readonly string[]> | undefined;
+export function indexedPaths(): Promise<readonly string[]> {
+  paths ??= (async () => {
+    const contentPaths = (await pageIndex()).filter((p) => p.isNew).map((p) => p.path);
+    const all = [...new Set([...filePaths, ...contentPaths])];
+    const kept = await Promise.all(all.map(async (path) => ((await isNoindexedPath(path)) ? [] : [path])));
+    return kept.flat().sort();
+  })();
+  return paths;
+}

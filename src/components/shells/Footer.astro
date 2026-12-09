@@ -1,6 +1,6 @@
 ---
 import Logo from '../atoms/Logo.astro';
-import { footerLinks } from '../../data/navigation';
+import { getFooterLinks } from '../../lib/site';
 import { SITE } from '../../consts';
 import Section from '../Section.astro';
 
@@ -13,6 +13,7 @@ import Section from '../Section.astro';
  * Nothing here sets its own gutter.
  */
 const year = new Date().getFullYear();
+const footerLinks = await getFooterLinks();
 ---
 
 <Section as="footer" space="lg" class="border-line bg-subtle border-t">

@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
-import { SITE } from '../consts';
-import { footerLinks, navigation, isGroup, type NavLink } from '../data/navigation';
+import { isGroup, type NavLink } from '../data/navigation';
 import { indexedPaths } from '../lib/routes';
+import { SITE, getFooterLinks, getNavigation, pageIndex } from '../lib/site';
 import { canonicalUrl } from '../lib/urls';
 
 /**
@@ -17,9 +17,10 @@ import { canonicalUrl } from '../lib/urls';
  * two files cannot disagree about which pages exist. Asserted on the built file
  * by the contract `llms.txt resolves`.
  *
- * A PAGE'S NAME AND NOTE come from the site's own link lists (navigation.ts):
- * the label a visitor clicks, and the description where the nav gives one. A
- * page in no list is named by its path — plain, and never wrong.
+ * A PAGE'S NAME is its entry's `label` (src/content/pages/), else the label a
+ * visitor clicks in the menus; its NOTE is the description the nav gives it,
+ * where it gives one. A page in neither is named by its path — plain, and never
+ * wrong.
  *
  * PROJECT: content with its own pages contributes a section of its own, derived
  * from its adapter and never typed out. Leave out anything without a URL (the
@@ -30,25 +31,30 @@ import { canonicalUrl } from '../lib/urls';
  */
 type Entry = { name: string; path: string; note?: string };
 
-/** Every internal link the site shows, keyed by its exact path. First label wins. */
-const labels = new Map<string, NavLink>();
-for (const link of [
-  ...footerLinks,
-  ...navigation.flatMap((item) => (isGroup(item) ? item.columns.flatMap((column) => column.links) : [item])),
-]) {
-  if (!labels.has(link.href)) labels.set(link.href, link);
+/** Every internal link the menus show, keyed by its exact path. First label wins. */
+async function menuLinks(): Promise<Map<string, NavLink>> {
+  const links = new Map<string, NavLink>();
+  for (const link of [
+    ...(await getFooterLinks()),
+    ...(await getNavigation()).flatMap((item) => (isGroup(item) ? item.columns.flatMap((column) => column.links) : [item])),
+  ]) {
+    if (!links.has(link.href)) links.set(link.href, link);
+  }
+  return links;
 }
 
 /** Collapse whitespace; escape what would end a link's text early. */
 const inline = (text: string): string => text.replace(/\s+/g, ' ').trim();
 const linkText = (text: string): string => inline(text).replace(/([\\[\]])/g, '\\$1');
 
-export const GET: APIRoute = ({ site }) => {
+export const GET: APIRoute = async ({ site }) => {
   if (!site) throw new Error('llms.txt: `site` must be set in astro.config.mjs.');
 
-  const pages: Entry[] = indexedPaths.map((path) => {
-    const link = labels.get(path);
-    return { name: link?.label ?? path, path, note: link?.description };
+  const links = await menuLinks();
+  const labels = new Map((await pageIndex()).map((p) => [p.path, p.label]));
+  const pages: Entry[] = (await indexedPaths()).map((path) => {
+    const link = links.get(path);
+    return { name: labels.get(path) ?? link?.label ?? path, path, note: link?.description };
   });
   const sections: [string, Entry[]][] = [['Pages', pages]];
 
