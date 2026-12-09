@@ -1,0 +1,49 @@
+# The gate every change passes before it can reach `main`: `npm run verify`
+# (ARCHITECTURE §9) on a clean checkout, not on whichever machine last ran it.
+#
+# A developer machine is not a clean room. TypeScript loads `@types` from every
+# ancestor directory, so a stray `~/node_modules/@types/node` made `astro check`
+# pass locally for two months on the first project built from this template,
+# and fail on its first CI run (TEMPLATE-NOTES A12). This job is the only place
+# the harness runs from nothing.
+#
+# Nothing here deploys: the host builds `main` and gives every PR its own
+# preview URL. Branch protection on `main` should require this job (a human
+# setup step — see README).
+
+name: verify
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      # v5: v4 of both actions targets Node 20, which runners are dropping.
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # Ubuntu 24.04 blocks the unprivileged user namespaces Chrome's sandbox
+      # needs, and the harness launches Chrome without --no-sandbox on purpose
+      # (it is the same launch a developer's machine makes). Lifting the
+      # restriction on the throwaway runner keeps the launch identical.
+      - name: Allow Chrome's sandbox on the runner
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: npm run verify
+        run: npm run verify
+        env:
+          CHROME: /usr/bin/google-chrome
