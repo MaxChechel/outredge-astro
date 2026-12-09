@@ -32,6 +32,7 @@
 
    This is the single most expensive mistake available in this codebase,
    because it fails silently and looks like a CSS bug.
+
    ========================================================================== */
 
 /* ==========================================================================
@@ -1748,6 +1749,34 @@
   @media (hover: hover) {
     .nav-panel-link:hover {
       background-color: var(--bg-subtle);
+    }
+  }
+}
+
+/* --- Turnstile fit --------------------------------------------------------
+   Turnstile's `data-size="flexible"` governs the width ABOVE 300px only: the
+   challenge frame inside keeps a hard 300px floor. This template's contact
+   column is 280px on a 320px phone, so the frame overran the column by 20px —
+   through the site margin, flush with the screen edge — and on any narrower
+   column it scrolls the page. The frame sits in a closed shadow root, so the DOM
+   reports its host at the column's width and only the pixels show the overrun
+   (measured on the configured build, 2026-12-09).
+
+   `zoom`, NOT `transform: scale()`: scale paints smaller and leaves the original
+   box in the layout, opening a gap under the widget; zoom scales the layout box
+   with the pixels. A CONTAINER query, NOT a media query: the trigger is the
+   room the widget has, and a two-column layout gives it a narrow column on a
+   wide screen. 0.75 rather than an exact fit, so the rule never passes by
+   rounding. Where zoom is unsupported the widget renders at 300px — the old
+   behaviour, not a worse one. */
+@layer components {
+  .turnstile-fit {
+    container-type: inline-size;
+  }
+
+  @container (width < 300px) {
+    .turnstile-fit .cf-turnstile {
+      zoom: 0.75;
     }
   }
 }

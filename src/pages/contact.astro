@@ -13,6 +13,9 @@
  * exists in the environment. No key → no widget, no third-party request, no
  * `data-contact-ready`, so the module leaves the controls disabled — and the
  * notice below says so out loud rather than leaving a dead button.
+ *
+ * The widget sits in `.turnstile-fit`: its frame has a hard 300px floor, wider
+ * than this column on a phone (global.css §9, "Turnstile fit").
  */
 import BaseLayout from '../components/shells/BaseLayout.astro';
 import Section from '../components/Section.astro';
@@ -111,7 +114,13 @@ const configured = Boolean(turnstileSiteKey);
           disabled={true}
         />
 
-        {configured && <div class="cf-turnstile" data-sitekey={turnstileSiteKey} data-size="flexible" />}
+        {
+          configured && (
+            <div class="turnstile-fit">
+              <div class="cf-turnstile" data-sitekey={turnstileSiteKey} data-size="flexible" />
+            </div>
+          )
+        }
 
         <div class="gap-sm flex flex-wrap items-center">
           <Button type="submit" variant="primary" disabled>Send enquiry</Button>
