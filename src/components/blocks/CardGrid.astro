@@ -1,0 +1,64 @@
+---
+import TextLink from '../atoms/TextLink.astro';
+import type { LinkView, PictureView } from '../../lib/site';
+
+/**
+ * Cards written on the page (§4.2): an optional picture, a title, a line or
+ * two and an optional link. The card pattern exactly, as ItemCard draws it:
+ *
+ *     bg-surface + border-line + --radius-md + padding from the spacing scale
+ *
+ * One column, two from sm, three from lg. The link sits at the foot of the
+ * card whatever the length of the text above it, so a row of cards keeps its
+ * links on one line.
+ */
+interface Props {
+  cards: readonly { title: string; body: string; image?: PictureView; link?: LinkView }[];
+  headingLevel?: 'h3' | 'h4';
+}
+
+const { cards, headingLevel = 'h3' } = Astro.props as Props;
+
+/* The grid above: a third of the 82rem container from lg (62rem), half from sm
+   (30rem). Slightly over the drawn width, as CARD_SIZES in SectionStack is. */
+const SIZES = '(min-width: 62rem) min(27rem, 33vw), (min-width: 30rem) 50vw, 100vw';
+---
+
+{
+  cards.length > 0 && (
+    <ul class="list-bare gap-md grid sm:grid-cols-2 lg:grid-cols-3">
+      {cards.map((c) => (
+        <li class="bg-surface border-line flex flex-col overflow-hidden rounded-md border">
+          {c.image && (
+            <img
+              src={c.image.src}
+              srcset={c.image.srcset}
+              sizes={SIZES}
+              width={c.image.width}
+              height={c.image.height}
+              alt={c.image.alt}
+              loading="lazy"
+              decoding="async"
+              class="aspect-3/2 w-full object-cover"
+            />
+          )}
+          <div class="gap-xs p-md flex grow flex-col">
+            {headingLevel === 'h4' ? (
+              <h4 class="text-h6 text-primary">{c.title}</h4>
+            ) : (
+              <h3 class="text-h6 text-primary">{c.title}</h3>
+            )}
+            <p class="text-sm text-secondary">{c.body}</p>
+            {c.link && (
+              <p class="pt-xs mt-auto text-sm">
+                <TextLink href={c.link.href} external={c.link.external}>
+                  {c.link.label}
+                </TextLink>
+              </p>
+            )}
+          </div>
+        </li>
+      ))}
+    </ul>
+  )
+}

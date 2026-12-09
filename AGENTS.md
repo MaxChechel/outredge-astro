@@ -100,7 +100,9 @@ reviews the preview and merges.
 - `src/content/pages/*.md` — the words on every page. The built-in pages each
   have a `route` (`home`, `contact`, `404`); a page you add has a `slug` instead.
   A page is a hero (its own fields) and a list of `sections`, each one of the
-  types in `src/schema/sections.ts`.
+  types in `src/schema/sections.ts`. Text written in Markdown below a page's
+  front matter is its body, and it shows where the page's `prose` section
+  stands; `src/content/pages/sections.md` draws every section type once.
 - `src/content/site/site.md` — the words every page shares and the menus
   (`nav`, `footer`).
 - `src/content/items/*.md` — the items shown as cards. `.mdx` items are

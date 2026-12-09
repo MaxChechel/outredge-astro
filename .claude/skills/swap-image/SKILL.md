@@ -13,6 +13,8 @@ description: Replace a picture on the site, or add one where a field is empty, a
    - an item's `cover` (with `coverAlt`), in `src/assets/items/`;
    - a page's `ogImage` — the picture shown when the page is shared — in
      `src/assets/pages/`;
+   - the `image` of a `split` section or of a card in a `cards` section (each
+     `src` with its own `alt`), in `src/assets/pages/`;
    - a logo in a `logos` section, named by `slug`: the file
      `src/assets/clients/<slug>.svg`.
 2. **Put the new file in that folder.** Use a plain, descriptive file name:

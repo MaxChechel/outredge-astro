@@ -249,7 +249,15 @@ of those do not compile, which is deliberate.
 entry in `src/content/pages/` through `src/lib/site.ts`, and draws them with
 `PageHero` and `SectionStack`; the menus and shared labels are
 `src/content/site/site.md`. A page file says how a page is put together, never
-what it says. A page that needs a new kind of section gets a type in
+what it says.
+
+The base section set is items, faq, cta, logos, prose, split, features, cards,
+stats and quote; `/sections` (`src/content/pages/sections.md`) draws each one,
+so the harness sweeps all of them. There is no hero type: a page's hero is its
+entry's own fields. A `prose` section draws the entry's Markdown body, checked
+against a closed list of tags in `src/lib/site.ts` (`PROSE_TAGS`). The example
+pages, `/faq` and `/sections`, describe the template; a client project replaces
+them. A page that needs a new kind of section gets a type in
 `src/schema/sections.ts` (`projectSections`), a branch in `SectionStack.astro`
 and a line in the page's allowlist — `astro check` fails until the branch
 exists.

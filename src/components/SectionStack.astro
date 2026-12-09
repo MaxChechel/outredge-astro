@@ -20,6 +20,11 @@ import ItemCard from './blocks/ItemCard.astro';
 import Faq from './blocks/Faq.astro';
 import CtaBanner from './blocks/CtaBanner.astro';
 import LogoStrip from './blocks/LogoStrip.astro';
+import Split from './blocks/Split.astro';
+import FeatureGrid from './blocks/FeatureGrid.astro';
+import CardGrid from './blocks/CardGrid.astro';
+import Stats from './blocks/Stats.astro';
+import Quote from './blocks/Quote.astro';
 import type { SectionView } from '../lib/site';
 
 interface Props {
@@ -77,6 +82,57 @@ const unhandled = (s: never): never => {
         return (
           <Section space="md" reveal>
             <LogoStrip label={s.label} logos={s.logos} />
+          </Section>
+        );
+      /* The page's Markdown body, already checked against the prose vocabulary
+         (src/lib/site.ts, PROSE_TAGS) — which is what makes set:html safe here:
+         nothing reaches it that the adapter did not list. */
+      case 'prose':
+        return (
+          <Section space="lg" innerClass="gap-lg flex flex-col" reveal>
+            <SectionHeader eyebrow={s.eyebrow} heading={s.heading ?? ''} lede={s.lede} measure />
+            <div class="prose" set:html={s.html} />
+          </Section>
+        );
+      case 'split':
+        return (
+          <Section space="lg" innerClass="gap-lg grid md:grid-cols-12 md:items-center" reveal>
+            <Split
+              eyebrow={s.eyebrow}
+              heading={s.heading}
+              lede={s.lede}
+              body={s.body}
+              actions={s.actions}
+              image={s.image}
+              imageSide={s.imageSide}
+            />
+          </Section>
+        );
+      case 'features':
+        return (
+          <Section space="lg" innerClass="gap-lg flex flex-col" reveal>
+            <SectionHeader eyebrow={s.eyebrow} heading={s.heading} lede={s.lede} split />
+            <FeatureGrid features={s.features} />
+          </Section>
+        );
+      case 'cards':
+        return (
+          <Section space="lg" class="bg-subtle" innerClass="gap-lg flex flex-col" reveal>
+            <SectionHeader eyebrow={s.eyebrow} heading={s.heading} lede={s.lede} split />
+            <CardGrid cards={s.cards} />
+          </Section>
+        );
+      case 'stats':
+        return (
+          <Section space="lg" innerClass="gap-lg flex flex-col" reveal>
+            <SectionHeader eyebrow={s.eyebrow} heading={s.heading ?? ''} lede={s.lede} split />
+            <Stats stats={s.stats} />
+          </Section>
+        );
+      case 'quote':
+        return (
+          <Section space="lg" width="narrow" reveal>
+            <Quote quote={s.quote} attribution={s.attribution} source={s.source} />
           </Section>
         );
       default:
