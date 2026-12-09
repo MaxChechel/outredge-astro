@@ -563,10 +563,15 @@ missing required slot **fails the build**.
     for it. **Components never touch source-specific
     types** — no `CollectionEntry<'x'>` in a component's props, ever. The adapter
     is the only file that knows where the data came from, and it is therefore the
-    only file a CMS swap touches.
+    only file a CMS swap touches. **The adapter reads `data` through the
+    schema's own inferred type** (`z.infer` of a named schema, exported beside
+    it): Astro's generated `CollectionEntry<'x'>['data']` is `any` here, so an
+    adapter annotated with it is annotated with nothing.
 - **One source per list.** Work items, testimonials, nav links live in exactly
   one collection or typed module; derived views (a featured reel) filter/merge —
-  never a second hardcoded list. (Second lists are how orphans happen.)
+  never a second hardcoded list. (Second lists are how orphans happen.) Pages
+  too: `sitemap.xml` and `llms.txt` read one route list, `src/lib/routes.ts`,
+  derived from the routes that exist.
 - Assets named by content slug, kebab-case; rename mapping recorded on migration.
 
 ## 6. JavaScript rules
@@ -599,9 +604,15 @@ missing required slot **fails the build**.
 
 ## 8. Delivery platform
 
-- **Cloudflare Pages.** Extensionless URLs native with `build.format: 'file'`;
-  `_headers` (security + immutable `_astro`) and `_redirects` in repo. Old URLs
-  301, never 404.
+- **Cloudflare Pages.** Extensionless URLs native with `build.format: 'file'`
+  — a fact about Pages, which maps `/x` to `x.html`; another host needs its own
+  setting for it (Vercel: `cleanUrls`). `_headers` (security + immutable
+  `_astro`) and `_redirects` in repo. Old URLs 301, never 404.
+- **Crawler files are generated, never written out**: `robots.txt`,
+  `sitemap.xml` and `llms.txt` (llmstxt.org — an H1, a summary, sections of
+  links) are routes reading `src/consts.ts` and the one route list. Every link
+  in them is a page the build emits, none noindexed. The canonical origin they
+  are built from is the host that answers 200, not one that redirects.
 - Forms: Pages Function + invisible Turnstile (contact page only) + honeypot +
   time floor. **The form ships visibly disabled until the endpoint is verified
   end to end**, and that is an assertion, not a convention: 9's contract check
@@ -676,8 +687,11 @@ missing required slot **fails the build**.
   - the CSP in `_headers` matches the site **per directive, in both directions**:
     everything the build loads is admitted, and everything admitted is loaded.
     A third party is declared with every directive it needs;
+  - `llms.txt` is well-formed, and every link in it is absolute on the
+    canonical origin, emitted by the build, and not noindexed;
   - **no comments in anything served** — markup, CSS (legal comments included),
-    JS, SVG, XML, robots.txt. Source is commented freely; `.astro` templates use
+    JS, SVG, XML, robots.txt (`#` lines), and llms.txt, which is Markdown, so
+    its `#` lines are headings and its comments are `<!-- -->`. Source is commented freely; `.astro` templates use
     `{/* */}`, never `<!-- -->`, which Astro ships from inside plain elements;
   - every external `<script src>` is declared, by exact URL and with a reason,
     in the JS census. No byte budget: someone else serves it.

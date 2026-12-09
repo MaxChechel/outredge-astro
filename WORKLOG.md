@@ -737,3 +737,215 @@ The rule, exactly:
 Consequence: this entry, and anything else that lands on `main` from now on,
 needs a PR with a green `verify`. README §9 still lists the step for projects
 copied from the template, where a human does it.
+
+---
+
+## 2026-12-09 — Template: CentiPack backport, Phase 2 (promote D, record C)
+
+*Template work; same placement note as the 2026-10-01 entries.* Started on the
+human's go ("we need to accomplish entire thing"), read as Phase 1 closed and
+Phase 2 begun; stopping at Gate 2 as the brief and AGENTS.md require. Scope as
+ruled at Gate 0: D17 (D13 landed with A11 in Phase 1; D14 is build-on-demand;
+D15 goes with F4 in Phase 3), and every C trap in the home Gate 0 approved.
+Baseline: the Gate 1 tree, last verified PASS, 10 checks, 724 assertions, and
+green on CI (run 48356083770); not re-run before starting.
+
+**D17 — `llms.txt`, generated.** `src/pages/llms.txt.ts`: `# SITE.name`,
+`> SITE.description`, then `## Pages`. Rebased on this template's content model,
+which has no page metadata yet (titles live in each page; F5 makes pages content
+in Phase 3, and llms.txt moves onto it then):
+- The page list is the sitemap's, moved into `src/lib/routes.ts`
+  (`indexedPaths`) so the two cannot disagree. The sitemap now imports it;
+  `sitemap.xml` byte-identical before and after.
+- A page's name and note come from the site's link lists (nav, then footer), the
+  label a visitor clicks; a page in neither is named by its path.
+- Items have no URLs, so they are left out (the notes' rule); the PROJECT note
+  shows how a routed collection adds its own section.
+- Stripped from CentiPack's: the catalogue sections, `SITE.email`, the
+  hand-typed "Company" lines of its first version.
+
+Contract `llms.txt resolves`, per shipped build: the file exists; one H1 on line
+1; a `> ` summary before the first section; every line after it a `## ` heading
+or a `- [name](url): note` entry; at least one link; every link absolute on the
+canonical origin, emitted by the build, and not noindexed. Red paths, each
+injected in source, built, run, reverted and compared byte-for-byte, each exit 1:
+- route removed → "no llms.txt — restore src/pages/llms.txt.ts" (3 builds);
+- link to `/gone` → "links https://example.com/gone, which this build does not
+  emit";
+- relative links → "every link is absolute on the canonical origin";
+- link to `/404` → "which is noindexed — the index contradicts the page";
+- blockquote dropped → "no "> summary" blockquote before its first section";
+- `* [` entries → "line 7 is not "## Section" or "- [name](url): note"" plus
+  "links nothing";
+- H1 dropped → "must open with its one H1";
+- `<!-- … -->` added → caught by the comment contract (below).
+
+One fault did NOT go red, and the reason is a finding: dropping the noindex
+filter from `routes.ts` stays green, because the template's only noindexed route
+is the styleguide, which is injected by the integration and never in the page
+glob. The filter has nothing to remove in the template; the contract's noindex
+branch is proven by the `/404` link instead.
+
+**The comment contract: `llms.txt` read as Markdown.** The rule flagged every
+`#` line in a `.txt` as a comment, so it failed the new file's headings in all
+three builds ("llms.txt ships 2 comment(s) — "# outredge-system…", "## Pages…"").
+The rule was wrong for this file, not the file: llms.txt is Markdown served as
+`.txt`, where `#` is a heading and a comment is `<!-- -->`. Changed for
+`llms.txt` and `llms-full.txt` only, to the markup rule. Not a weakening: it now
+checks the comment syntax the format has. Red both ways: `<!-- … -->` in
+llms.txt → "llms.txt ships 1 comment(s)" (3 builds, exit 1); `# crawl policy`
+in robots.txt → "robots.txt ships 1 comment(s)" (3 builds, exit 1).
+
+**C — the traps.** Homes as approved at Gate 0, with these findings:
+- *New comments beside code:* C2 (global.css header), C4 (§5: no variants),
+  C6 (keyboard.mjs), C12 and C25 (cdp.mjs `eval()`), C16 (sweep.mjs), C17
+  (served.mjs), C20 (global.css §9 and contact.astro, with the fix below), C21
+  (run.mjs), C22 (navigation.ts), C28 (reveal.ts: watch the content; no timer),
+  C30 (ItemCard), C31 (consts.ts, README step 1), C32 (content.config.ts,
+  items.ts, README step 6, with the fix below), C35 (astro.config.mjs).
+- *README:* C13 in step 10 (a person looks at every image).
+- *`TRAPS.md`:* C7, C8, C11, C14, C19, C23, C24, C26, C27, C29 in full; C33,
+  C36, C37 there until their code exists (F8, F5, F3 in Phase 3), then beside
+  it; and an index of where every other trap lives, so the code's "TEMPLATE-NOTES
+  Cn" citations resolve inside this repo.
+- *Already homed, confirmed:* C1, C3, C5, C9, C10, C10a, C15, C17 (preview.mjs),
+  C18, C34 (contracts.mjs).
+- *Correction to my Gate 0 report:* it listed C16 as already in a sweep.mjs
+  comment. It was not; it is now.
+- *Checked before writing, not copied:* C4 — a probe page with `md:text-h5` and
+  a control `md:text-primary`: 0 rules vs 1. C32 — see below. C6's "every hover
+  rule has a focus-visible twin" is not true here (cards and the logo strip hover
+  unfocusably), so the comment says what to do, not that it is done. C30 is
+  reworded for this template, where `class` goes to the article and nothing can
+  reach the img.
+
+**Deviation: C32 fixed, not only recorded.** Gate 0 gave C32 a comment. Probed
+first: a file assigning `getCollection('items')[0].data`, `.data.title` and a
+`CollectionEntry<'items'>`'s `data.title` to `number` type-checks clean; a
+control error beside them fails. So the adapter's annotations checked nothing.
+Cause, as far as it goes: Astro infers through `astro/zod`, the schema is built
+with `zod`. Applied the notes' own fix: `itemSchema` is a named factory,
+`ItemData = z.infer<…>` is exported beside it, and `items.ts` reads entries as
+`ItemEntry` (`CollectionEntry` with `data: ItemData`). Red path: the same two
+wrong reads inside `toView` → 2 errors, exit 1 (`title` as number, `cover.width`
+as string). Reverted.
+
+**Deviation: a template bug found while homing C20, fixed.** The contact column
+is 280px on a 320px phone; Turnstile's frame has a 300px floor. Measured on the
+configured build with Cloudflare's public test key: the frame overran the column
+by 20px, through the site margin, flush with the screen edge (screenshot). The
+page did not scroll only because the margin absorbed it exactly. The frame sits
+in a CLOSED SHADOW ROOT: the DOM reports its host at 280px, so no DOM-based check
+— the sweep's overflow assertions included — can see this; only pixels did.
+Fix as CentiPack's (`.turnstile-fit`: container query, `zoom: 0.75` under 300px,
+reasons in the comment). After: zoom 0.75 at 320 only, frame inside the column,
+widget 72 → 54px tall; 360–1440 unchanged (zoom 1). Built CSS +53 B gzipped
+(8,626 → 8,679), all of it this rule.
+
+**Caught in dist, not by any check:** the C22 comment first named the two
+classes the nav fix used, and the Tailwind scanner — which reads comments as
+source (C5) — generated a `.-my-xs` rule nothing used. Found by diffing the
+built CSS against the Gate 1 build; reworded to describe, not name. The
+dead-class check asks whether every class in the HTML has a rule, not whether
+every rule has a class, so it cannot see this.
+
+**Built output read** (styleguide build, production, configured): the file list
+gains `llms.txt` and nothing else; the HTML of `/`, `/contact`, `/404` and
+`/styleguide` is identical to the Gate 1 build apart from the CSS hash, so no
+comment added in this phase shipped; `sitemap.xml` identical; production's
+`llms.txt` lists Home and Contact on `https://example.com`; the configured
+contact page has the `.turnstile-fit` wrapper; the built CSS has the container
+rule (Lightning CSS writes it `@container not (width>=300px)`).
+
+**Spec:** §5 (adapter typed through the schema; one route list), §8 (`file`
+format is a host fact; crawler files generated), §9 (llms.txt contract; the
+comment rule per format). Diff at Gate 2, NOT applied.
+
+**Measured:** `npm run verify` **PASS, 10 checks, 751 assertions**
+(was 724).
+
+**Open questions**
+
+23. Apply the Gate 2 spec diff?
+24. Turnstile's overrun is invisible to every DOM check (closed shadow root),
+    and the sweep does not walk the configured build at all. A pixel check on
+    the configured `/contact` at 320 would need the live widget (network in CI)
+    and a screenshot comparison. Worth it, or does the CSS rule plus its comment
+    stand alone?
+25. Nothing checks for CSS rules no shipped class uses (the reverse of the
+    dead-class check); a comment naming a class is enough to ship one. A
+    reverse check would have to allow the styleguide-only and env-gated classes.
+    Add it, or leave dist diffs to catch it?
+26. `startPreview({ dist })` uses `dist` only for the referent comparison;
+    `astro preview` always serves `dist/`. Harmless today (every caller passes
+    `dist`), and the guard stops a mismatched run, as it did on this phase's
+    first probe. Drop the parameter, or make it serve what it names?
+
+---
+
+## 2026-12-09 — Template: CentiPack backport, Gate 2 review
+
+Human's ruling: "yes to all, continue". Read as: 23 apply the spec diff; 24 add
+the Turnstile pixel check; 25 add the reverse dead-class check; 26 make
+`startPreview` serve what it names (the option that 24 also needs); Phase 2
+committed on its own branch off `phase-1-bugs-harness`, in logical commits; then
+Phase 3.
+
+**23 — spec diff applied** as drafted (§5, §8, §9). The two checks below are
+not in it; their spec text is drafted for Gate 3.
+
+**26 — `startPreview({ port, dist })` serves `dist`.** It now passes
+`--outDir dist` to `astro preview` (probed first: served the configured build,
+20,125 B on `/`, equal to its file). Before, the parameter steered only the
+referent comparison, which then stopped the run — the guard working, the helper
+lying.
+
+**24 — check `Turnstile fit`.** After the dist/ checks, verify stops that
+preview and serves the configured build on the same port (one preview at a
+time: C17). Per §9 width: load `/contact`, wait for the widget's token (20s),
+scroll the widget into view instantly, screenshot the gutters left and right
+of its column across its band, and require every pixel to be the ground's
+colour (±8 per channel). Needs the network; a widget that never renders FAILS.
+Red paths, each exit 1:
+- zoom rule disabled → "TURNSTILE OVERRUNS ITS COLUMN — /contact at 320: 512
+  pixel(s) in the right gutter are not the ground" (320 only: the one width
+  where the column is under 300px);
+- script URL broken → "Turnstile never rendered in 20s" at every width;
+- wrapper removed → "no .turnstile-fit in the configured build".
+
+**The first draft of this check was blind, and its red path is how that was
+found.** With the zoom fault in place it went green: the widget sits below the
+fold, and a screenshot clip below the fold comes back without the cross-origin
+frame painted, so both gutters were blank. Fixed with the instant scroll and a
+CONTROL: the column's own band must have ≥5% of its pixels off the ground, or
+the run fails "the widget is not in the screenshot … a gutter measured beside
+nothing passes for nothing". Red: scroll removed → that message at every width.
+Without the control, the gutter assertion is unfalsifiable by construction.
+
+**25 — check `unused rules`.** Every class the built CSS targets must be used:
+in a class attribute in any shipped build, or set by a shipped script's
+`classList` call with a literal. Prototyped first: 44 classes targeted and
+unused. Traced each to its source:
+- **13 came from the repo's documentation and harness**, which Tailwind's
+  scanner reads as text (`p-[13px]`, `max-lg:grid-cols-6`, `fill-current`,
+  `bg-scrim`, `@container`, …). Fixed at the cause: `@source not` for the root
+  `*.md` files and `scripts/`. Built CSS 8,679 → 8,328 B gzipped, the same in
+  production (the scanner also reads the styleguide, so production carries its
+  classes — unchanged here, noted).
+- **30 are declared by exact name, in four groups with reasons**: Clip's classes
+  (on no page; F10 in Phase 3), Section's unused spacing values, class names the
+  styleguide and component comments must quote, and plain English words in
+  prose that are utility names (`filter`, `inline`, `fixed`, …). No patterns, so
+  anything new fails, and a declaration that becomes used or untargeted fails as
+  STALE: the list can only shrink.
+- `js` is found as a runtime class (the head script's `classList.add`).
+
+Red paths, each exit 1: the C22 comment naming its classes in backticks →
+"UNUSED RULE ".-my-xs"" (the incident itself); `flex` added to a declaration →
+"STALE DECLARATION ".flex" — now used"; the docs exclusion removed → 15 unused
+rules. Noted: the same comment with the names in parentheses generates nothing
+— the scanner's extraction stops at `)` — so the incident needed the backtick
+form to reproduce.
+
+**Measured:** `npm run verify` **PASS, 12 checks, 1,032 assertions** (was 10 /
+751). `Turnstile fit` adds about a minute and needs the network.
