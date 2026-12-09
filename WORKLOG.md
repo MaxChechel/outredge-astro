@@ -711,3 +711,29 @@ processes images at build, so a hostile image in content is the exposure.
 
 22. **Open: dependency task.** Upgrade astro (and its transitive set), zod and
     the Tailwind/Vite pair; re-run verify and Lighthouse; record before/after.
+
+## 2026-12-09 — Template: CentiPack backport, PR and branch protection
+
+**Pushed and PR opened, at the human's instruction.** `phase-1-bugs-harness`
+pushed; PR #1 opened against `main` in the human's browser (no `gh` CLI on this
+machine).
+
+**CI's first run: green.** Run 48356083770 on PR #1: job 1m36s, of which
+`npm run verify` 73s. This is the first time the workflow ran on GitHub's runner
+(ubuntu-24.04, Chrome at `/usr/bin/google-chrome`, AppArmor sysctl).
+
+**Deviation: GitHub settings changed by the agent.** The brief puts GitHub
+settings out of scope as a human setup step (README §9). The human told the
+agent to do it ("do it"), and the agent did, in the human's signed-in browser.
+GitHub asked for a two-factor confirmation before saving; the human entered it.
+The rule, exactly:
+
+- Branch name pattern `main`.
+- Require status checks to pass before merging: on, with `verify` (GitHub
+  Actions) required.
+- Require branches to be up to date: off. Everything else off. Force pushes and
+  deletions not allowed (GitHub's defaults).
+
+Consequence: this entry, and anything else that lands on `main` from now on,
+needs a PR with a green `verify`. README §9 still lists the step for projects
+copied from the template, where a human does it.
