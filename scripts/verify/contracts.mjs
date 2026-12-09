@@ -851,8 +851,85 @@ function sweptPagesCoverTheBuild() {
   return { checks, failures, notes };
 }
 
+/**
+ * §12.2 — THE REVEAL MODULE RUNS BEFORE DOMContentLoaded, ON EVERY PAGE THAT
+ * REVEALS ANYTHING.
+ *
+ * The failsafe in BaseLayout's <head> reveals every group at DOMContentLoaded
+ * unless the module has already marked <html> `data-reveal-ready`. That is
+ * correct ONLY while the module is a deferred script: a `type="module"` (or
+ * `defer`) script without `async`, which the browser always executes before
+ * DOMContentLoaded. Make it `async`, import it dynamically, or lazy-load it,
+ * and the failsafe fires first and switches every reveal off — content still
+ * visible, so nothing looks broken, and the animation is simply gone. That
+ * regression is silent, so it is asserted here, on the built HTML: every page
+ * with a `data-reveal-group` must carry the module (found by the code it
+ * contains, `--reveal-index`) in a script tag the browser runs before
+ * DOMContentLoaded — inline or by src.
+ */
+function revealRunsBeforeDomContentLoaded() {
+  const notes = [];
+  let checks = 0;
+  let failures = 0;
+  const SIGNATURE = '--reveal-index';
+
+  for (const build of shippedBuilds()) {
+    if (!build.ok) {
+      checks++;
+      failures++;
+      notes.push(`${build.name}: build failed — ${build.log}`);
+      continue;
+    }
+    const code = (src) => {
+      const file = join(build.dir, src.replace(/^\//, ''));
+      return src.startsWith('/') && existsSync(file) ? readFileSync(file, 'utf8') : '';
+    };
+    for (const file of servedFiles(build.dir).filter((f) => f.endsWith('.html'))) {
+      const html = readFileSync(join(build.dir, file), 'utf8');
+      /* The ATTRIBUTE on an element — the head failsafe's own selector string
+         contains the name on every page. */
+      if (!/<[a-z][^>]*\sdata-reveal-group[\s=>]/i.test(html)) continue;
+      checks++;
+      const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)].map((m) => ({
+        tag: m[1],
+        body: m[2],
+        src: attr(`<script${m[1]}>`, 'src'),
+      }));
+      const carriers = scripts.filter((s) => s.body.includes(SIGNATURE) || (s.src && code(s.src).includes(SIGNATURE)));
+      const deferred = (s) =>
+        !/\sasync(\s|=|$)/i.test(s.tag) && (/type="module"/i.test(s.tag) || (s.src && /\sdefer(\s|=|$)/i.test(s.tag)));
+      if (carriers.some(deferred)) continue;
+
+      failures++;
+      const page = pagePath(file);
+      if (carriers.length) {
+        notes.push(
+          `${build.name} ${page}: the reveal module is loaded \`async\` (or as a classic script) — it can run after ` +
+            'DOMContentLoaded, when the head failsafe has already revealed every group and the animation is gone.',
+        );
+      } else if (scripts.some((s) => /import\(/.test(s.body) || (s.src && /import\(/.test(code(s.src))))) {
+        notes.push(
+          `${build.name} ${page}: the reveal module is not in a script tag on the page — it looks dynamically ` +
+            'imported. It would run after DOMContentLoaded, when the head failsafe has already revealed everything.',
+        );
+      } else {
+        notes.push(`${build.name} ${page}: has a data-reveal-group and no reveal module — Section must render <RevealScript />.`);
+      }
+    }
+  }
+
+  if (!failures) notes.push(`${checks} page(s) with a reveal group, each running the module before DOMContentLoaded`);
+  if (!checks) {
+    checks = 1;
+    failures = 1;
+    notes.push('no built page has a data-reveal-group — nothing to assert. Keep a `reveal` Section in the starter.');
+  }
+  return { checks, failures, notes };
+}
+
 const CONTRACTS = [
   ['form ships disabled (§8)', formShipsDisabled],
+  ['reveal runs before DOMContentLoaded (§12.2)', revealRunsBeforeDomContentLoaded],
   ['swept pages cover the build', sweptPagesCoverTheBuild],
   ['404 page ships', notFoundPageShips],
   ['`as` reserved for Section (§4.2)', asPropReservedForSection],

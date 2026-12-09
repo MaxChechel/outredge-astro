@@ -22,6 +22,7 @@ import { utilities } from './utilities.mjs';
 import { sweep } from './sweep.mjs';
 import { axe } from './axe.mjs';
 import { keyboard } from './keyboard.mjs';
+import { reveal } from './reveal.mjs';
 
 /* PORT and BASE are declared once, in lib/cdp.mjs: this file serves on PORT,
    every check measures BASE, and both derive from the one env var. The
@@ -119,6 +120,8 @@ try {
   results.push(await sweep());
   process.stdout.write(dim('  keyboard…                    \r'));
   results.push(await keyboard());
+  process.stdout.write(dim('  reveal…                      \r'));
+  results.push(await reveal());
   process.stdout.write(dim('  axe-core…                    \r'));
   results.push(await axe());
 } finally {

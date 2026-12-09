@@ -1,0 +1,24 @@
+---
+/**
+ * The scroll-reveal module, as a component so that Section can render it ONLY
+ * when a section opts in (§12.2, §6: loaded only on pages that need it).
+ *
+ * An Astro `<script>` is bundled and emitted once per page for every component
+ * on that page that contains one. Putting it in Section directly would load the
+ * module on every page with any Section — that is, every page. Rendered behind
+ * `{reveal && <RevealScript />}`, it ships where a reveal group exists and
+ * nowhere else. Not for use outside Section.
+ *
+ * KEEP THE IMPORT STATIC, in a plain processed `<script>`. Astro emits that as a
+ * `type="module"` script with no `async`, which runs before DOMContentLoaded —
+ * and the failsafe in BaseLayout's <head> depends on exactly that: at
+ * DOMContentLoaded it reveals every group unless this module has already
+ * marked itself ready. `import()`, `async` or a lazy loader would let the
+ * failsafe win and silently switch the animation off. Asserted by the contract
+ * `reveal runs before DOMContentLoaded`.
+ */
+---
+
+<script>
+  import '../scripts/reveal';
+</script>

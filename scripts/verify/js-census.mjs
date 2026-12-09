@@ -41,6 +41,18 @@ const EXPECTED = [
     maxGzip: 400,
   },
   {
+    id: 'scripting flag + reveal failsafe',
+    signature: /classList\.add\(.js.\)/,
+    why: "ARCHITECTURE §12.2 — inline in <head>, above the stylesheet, on every page. Sets `html.js`, which is what arms the reveal's hidden state: applied only when scripting is on, so a page without JavaScript never hides anything. Set late, every revealed element would paint visible and then snap to hidden. It also carries the FAILSAFE: if the reveal module has not marked itself ready by DOMContentLoaded (it failed to load, or threw), every group is revealed from here. A failsafe inside the module cannot fire when the module is what failed.",
+    maxGzip: 260,
+  },
+  {
+    id: 'scroll reveal',
+    signature: /--reveal-index/,
+    why: "ARCHITECTURE §12.2/§6 — the one attribute CSS cannot set for itself. Writes each child's stagger index and sets data-reveal=\"in\" on a group when it reaches the viewport, then unobserves it. The motion, reduced motion and the no-script state are CSS (global.css §8). Loaded only on pages with a revealed Section: Section renders it behind its `reveal` prop.",
+    maxGzip: 400,
+  },
+  {
     id: 'clip playback',
     signature: /data-clip/,
     why: 'ARCHITECTURE §7 — attaches the MP4 only near the viewport, and honours prefers-reduced-motion. Not on any page in this repo; ships when a project adds media.',

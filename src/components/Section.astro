@@ -17,6 +17,8 @@
  * Astro's prop-type inference, so leaf components branch on literal elements
  * instead. Section's typing is re-verified by `astro check` on every run.
  */
+import RevealScript from './RevealScript.astro';
+
 export type SectionSpace = 'none' | 'sm' | 'md' | 'lg';
 export type SectionTheme = 'light' | 'dark';
 export type SectionWidth = 'main' | 'narrow' | 'full';
@@ -39,13 +41,20 @@ interface Props {
   width?: SectionWidth;
   /**
    * Opts this section's children into scroll reveal (§12.2). Default off — a
-   * page where everything animates in has no emphasis left to spend.
+   * page where everything animates in has no emphasis left to spend. Not on a
+   * page's first section: it is above the fold with no scroll to reveal it, and
+   * it usually holds the LCP element.
    *
-   * DORMANT IN THIS BUILD. It sets `data-reveal-group` on the inner container
-   * and nothing else: the native reveal module is supplied separately, and a
-   * Section that set `data-reveal` here would hand `opacity: 0` to content with
-   * nothing on the page able to turn it back on. Wiring is a drop-in — see the
-   * reveal block in global.css §8 and the WORKLOG entry for Phase 1.
+   * The inner container becomes the GROUP (`data-reveal-group`) and its DIRECT
+   * CHILDREN are what move, staggered in order. So compose the section so its
+   * children are the things that should arrive — `innerClass="gap-lg flex
+   * flex-col"` with the header and the grid as direct children, not one wrapper
+   * div, which would arrive as a single block.
+   *
+   * The section OWNS ITS SCRIPT: src/scripts/reveal.ts is imported below, only
+   * when this prop is set, so it loads on exactly the pages that reveal
+   * something. The motion is CSS (global.css §8); the failsafe is the inline
+   * script in BaseLayout's <head>.
    */
   reveal?: boolean;
   id?: string;
@@ -110,3 +119,4 @@ const paddingBottom = PAD_BOTTOM[spaceBottom ?? space];
     <slot />
   </div>
 </Tag>
+{reveal && <RevealScript />}

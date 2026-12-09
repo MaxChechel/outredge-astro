@@ -113,6 +113,44 @@ const structuredData = {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
 
+    {/* SCRIPTING FLAG AND THE REVEAL FAILSAFE (§12.2). Inline and blocking, and
+        HERE, above the stylesheet, because the order is the point.
+
+        `html.js` arms the reveal's hidden state. Set late, every revealed
+        element would paint visible and then snap to hidden. And because the
+        hidden state is applied only under `html.js`, a page with scripting off
+        never hides anything in the first place.
+
+        THE FAILSAFE LIVES HERE, NOT IN THE MODULE. With scripting on, the
+        content is hidden until src/scripts/reveal.ts says otherwise — so if
+        that module fails to load, or throws, the content stays hidden. The
+        module's last act is `data-reveal-ready` on <html>; a deferred module
+        always runs before DOMContentLoaded, so if the attribute is missing
+        then, the module did not finish, and every group is revealed from here.
+        On a page with no reveal group this finds nothing and does nothing.
+
+        ASSUMPTION THIS RESTS ON: the module is a DEFERRED script — Astro's
+        `type="module"`, no `async` — which the browser always runs before
+        DOMContentLoaded. Load it `async`, import it dynamically, or lazy-load
+        it, and this fires first and switches every reveal off: content still
+        visible, animation silently gone. The contract `reveal runs before
+        DOMContentLoaded` (scripts/verify/contracts.mjs) fails the build if
+        that happens.
+        (TEMPLATE-NOTES A11/D13: the first project built from this template
+        put the failsafe inside the module, where it cannot fire when the
+        module is what failed.) */}
+    <script is:inline>
+      (function (d) {
+        d.classList.add('js');
+        addEventListener('DOMContentLoaded', function () {
+          if (d.hasAttribute('data-reveal-ready')) return;
+          document.querySelectorAll('[data-reveal-group]').forEach(function (g) {
+            g.setAttribute('data-reveal', 'in');
+          });
+        });
+      })(document.documentElement);
+    </script>
+
     <title>{title}</title>
     {description && <meta name="description" content={description} />}
     <link rel="canonical" href={canonical} />

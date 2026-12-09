@@ -46,6 +46,12 @@ export async function axe() {
       for (const path of PAGES) {
         await page.send('Page.navigate', { url: BASE + path });
         await page.sleep(650);
+        /* Settle any scroll reveal first. A group below the fold is at
+           opacity 0 until scrolled to, and one mid-animation is partly
+           transparent — axe measures contrast through that and fails text that
+           is fine once it has arrived. Dropping html.js is the settled state;
+           the hidden states are reveal.mjs's job (TEMPLATE-NOTES D13). */
+        await page.eval(`(() => { document.documentElement.classList.remove('js'); return 1; })()`);
         await page.eval(AXE);
         const violations = JSON.parse(
           await page.eval(

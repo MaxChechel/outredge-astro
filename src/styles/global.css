@@ -1064,40 +1064,55 @@
        symptom.
    ========================================================================== */
 
+/* Scroll reveal (§12.2). Opt-in per Section via its `reveal` prop, which sets
+   [data-reveal-group] on the inner container. Default off — a page where
+   everything animates in has no emphasis left to spend.
+
+   THE GROUP IS THE TRIGGER; ITS DIRECT CHILDREN ARE WHAT MOVE. The contract
+   written before any module existed said "[data-reveal] on the wrapper" AND
+   "children stagger", which cannot both be true: one element has one delay
+   (TEMPLATE-NOTES A11). src/scripts/reveal.ts writes --reveal-index on each
+   child and sets [data-reveal='in'] on the group when it reaches the viewport.
+
+   `html.js` GATES THE HIDING, and the direction is the safety property: the
+   hidden state is applied only when scripting is on, so a page without
+   JavaScript never hides anything rather than hiding it and relying on
+   something to put it back. The class, and the failsafe for a module that
+   never finishes, are the inline script in BaseLayout's <head>.
+
+   REDUCED MOTION NEVER HIDES ANYTHING. The whole block is inside
+   `no-preference`, so under `reduce` there is no hidden state and no
+   animation — not a hidden state undone by a later !important (§12.3).
+
+   AN ANIMATION, NOT A TRANSITION. `transition` is a shorthand: a rule that sets
+   it on a child REPLACES the child's own transition list — a button's colour
+   easing, a card's border fade — and the first project built from this template
+   lost every button's hover easing inside revealed sections that way. And a
+   transition here would itself lose to any Tailwind `transition-*` utility on
+   the child (utilities beat @layer components), leaving that child to pop in. A
+   keyframe animation collides with neither. `backwards` fill holds the first
+   keyframe through the stagger delay.
+
+   ONLY opacity AND translate, per §12.3 — `translate` is a transform, composited
+   like one, and composes with a child's own `transform` instead of replacing
+   it. */
 @layer components {
-  /* Scroll reveal. Opt-in per Section via its `reveal` prop, which sets
-     [data-reveal] on the wrapper; children stagger via [data-reveal-index].
-     Default off — a page where everything animates in has no emphasis left to
-     spend. The module that flips [data-reveal] to "in" is the only JavaScript
-     this behaviour costs; the motion itself is CSS. */
-  [data-reveal] {
+  @media (prefers-reduced-motion: no-preference) {
+    html.js [data-reveal-group]:not([data-reveal='in']) > * {
+      opacity: 0;
+    }
+
+    html.js [data-reveal-group][data-reveal='in'] > * {
+      animation: reveal-in var(--transition-duration-spring-snappy) var(--ease-spring-snappy) backwards;
+      animation-delay: calc(var(--reveal-index, 0) * 60ms);
+    }
+  }
+}
+
+@keyframes reveal-in {
+  from {
     opacity: 0;
-    transform: translateY(var(--spacing-md));
-    transition:
-      opacity var(--transition-duration-spring-snappy) var(--ease-spring-snappy),
-      transform var(--transition-duration-spring-snappy) var(--ease-spring-snappy);
-    /* Stagger. --reveal-index is set per child; CSS cannot read an integer out
-       of an attribute portably, so the attribute carries the intent in markup
-       and the custom property carries the number. Wired in Phase 1. */
-    transition-delay: calc(var(--reveal-index, 0) * 60ms);
-  }
-
-  [data-reveal='in'] {
-    opacity: 1;
-    transform: none;
-  }
-
-  /* No JavaScript (or the module failed to load): content must be visible.
-     A reveal system that hides content when its script does not run is a
-     content-loss bug, not an animation.
-
-     The `.js` class is set by a blocking one-liner in <head> — NOT by the
-     deferred reveal module. If it were set late, every revealed element would
-     paint visible and then snap to hidden, which is a worse artefact than no
-     animation at all. BaseLayout ships that one-liner (Phase 1). */
-  html:not(.js) [data-reveal] {
-    opacity: 1;
-    transform: none;
+    translate: 0 var(--spacing-md);
   }
 }
 
@@ -1115,12 +1130,6 @@
     scroll-behavior: auto !important;
   }
 
-  [data-reveal] {
-    opacity: 1 !important;
-    transform: none !important;
-    filter: none !important;
-    transition: none !important;
-  }
 }
 
 /* ==========================================================================
