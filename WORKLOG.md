@@ -422,3 +422,86 @@ CentiPack (§11). **Q2 — `TEMPLATE-NOTES.md`** is still untracked at the root,
 which is the human's to place.
 
 `npm run verify`: **PASS, 9 checks, 610 assertions.** Spec §9: build warnings.
+
+---
+
+## 2026-12-09 — Template: CentiPack backport, Phase 0 (triage)
+
+*Template work; same placement note as the 2026-10-01 entries.* Brief:
+`../centipack/BACKPORT-BRIEF.md`; list: `../centipack/TEMPLATE-NOTES.md`
+(sections A–F, ids cited below). `../centipack` read only — files and git, no
+npm scripts. Nothing in this repo changed during Phase 0; this entry was written
+at the start of Phase 1, on the human's ruling (Q16 below).
+
+**Baseline** `npm run verify`: **PASS, 9 checks, 610 assertions** — the count
+the last entry recorded. Node v24.0.2, macOS.
+
+**The finding.** This template absorbed the notes' first two rounds on
+2026-10-01 (`0f8325c`): A1–A8, B1–B11, D1–D11. The work left is the third round
+(A9–A12, B12–B16, C23–C37, D12–D17) and section F.
+
+**Triage**
+
+- *Already done (0f8325c):* A1, A2, A3, A4, A7, A8; B1, B2, B3, B4, B6, B7, B8,
+  B9, B11; D1, D4, D9, D10, D11.
+- *Apply:* A9 (`--spacing-section-nav` still adds the nav height to a sticky
+  nav), A10 (no 404 page), A11 (reveal contract: one delay per element, nothing
+  targets `data-reveal-group`, nothing sets `.js`), A12 (no `@types/node`, no
+  `.nvmrc`); B12, B13, B14, B15, B16; D17; F3, F5–F9, F11.
+- *Partly done:* F10 — Nav and FormField import their own scripts; `Clip`
+  imports nothing, so `clips.ts` ships on no page and a `<Clip>` renders without
+  its behaviour.
+- *Not applicable:* A5 (did not reproduce, 2026-10-01; one-line insurance ruled
+  in anyway, Q15), A6 (ruled 2026-10-01), B5 (no inverse fill or fade group),
+  B10 (no type over an image), D2/D3/D5/D6/D7/D8 (ruled 2026-10-01, §11), D12
+  (no whole-card link in the template: no subject, no reachable red path), D16
+  (no content-facing icon list).
+- *Ruled at Gate 0:* D13 + A11, D14, D15/F4, F1, F2 — see rulings.
+
+**Environment trap, recorded because it hides A12:** this machine has
+`~/node_modules/@types/node`. TypeScript loads `@types` from every ancestor
+directory, so `astro check` passes here without the dependency. A12's red path
+must run from a clone outside the home folder.
+
+**Correction to TEMPLATE-NOTES section E** (ruled to be recorded, Q16): its
+claim that the template "ships `--scrim-strength` and uses it" is wrong for this
+template. It has `--bg-scrim` (and a `bg-scrim` utility), used by nothing — as
+the 2026-10-01 section B entry also found.
+
+**Spec conflicts found:** §4.4 "fixed nav" (A9); §12.2/§6 describe a reveal
+system that does not exist (A11); §11 "not a visual-editing platform" and "not a
+generic component library" vs the F layer; §4.5 MDX vs F2; open ruling 1
+(slider) vs D14; `AGENTS.md` "points at the rules" vs F1.
+
+**Open questions 8–18 and the human's rulings (Gate 0 closed, 2026-12-09)**
+
+8. `@types/node` — ruled in.
+9. Node version — 24 (current LTS): `.nvmrc` = 24, `@types/node@24`.
+10. Reveals — promote the group reveal: the group triggers, its children
+    animate, the hidden state under `html.js`, the failsafe in the inline head
+    script, not the module. With the reveal check. No per-line splitting, no
+    Lenis. A11 and D13 land together in Phase 1; §12.2/§6 diff at Gate 1.
+11. Carousel — not in the template. Open ruling 1 stays open; D14 is "build on
+    demand".
+12. Default mode — Build mode. `AGENTS.md` carries both, Build first; README's
+    handoff checklist switches a client project to Editing mode; the "points at
+    the rules" line is amended so holding Editing mode's rules is explicit.
+13. Base sections — the minimal set from blocks the template already has. F12's
+    fuller set stays a proposal.
+14. MDX — client-editable collections are `.md` only; MDX stays for
+    developer-owned collections; `edit-scope.mjs` fails an `.mdx` under an
+    editable path, red path shown.
+15. A5 — `flex: none` on the logo link, with a one-line comment.
+16. This entry, first thing in Phase 1, with the section E correction.
+17. Redirect examples move into the redirects content file as comments.
+18. Spec diffs at the gate whose work they describe: §4.4 and §12.2/§6 at
+    Gate 1; §11 and the new "Agent editing" section at Gate 3.
+
+Spec conflict 3 (§11): amend, don't avoid — the agent-editing layer is a
+deliberate new tier (content edited through PRs by the client's own Claude,
+which composes from the system and never extends it); F4's base set is
+justified by that tier. Conflict 4 resolved by 14; conflict 6 by 12. Trap homes
+and phase order approved as proposed.
+
+**Phase 1 order:** A12 → B16 → A10 → A9 → A11+D13 → A5 → B15 → B13 → B12 → B14.
+
