@@ -192,12 +192,16 @@
   --spacing-section-md: clamp(4rem, 3.6774rem + 1.6129vw, 5rem);
   --spacing-section-lg: clamp(4rem, 3.3548rem + 3.2258vw, 6rem);
 
-  /* The page-top step: the first section on a page must clear the fixed nav.
-     DERIVED, never measured — exactly nav height plus one md step, so it stays
-     correct when either input moves. It lives in the section-rhythm group
-     because --spacing-nav is already the nav's own height, and in the
-     --spacing-* namespace because that is what generates `pt-*`. */
-  --spacing-section-nav: calc(var(--nav-height) + var(--spacing-section-md));
+  /* The page-top step: the space between the nav and the first section's
+     content. The nav is `position: sticky` (Nav.astro): it is IN FLOW and
+     already occupies its own height, so this step is one md step and nothing
+     more. It was `calc(var(--nav-height) + …)`, written for a FIXED nav, and
+     counted the nav twice — 64px of dead space above every first heading
+     (TEMPLATE-NOTES A9). PROJECT: only a `position: fixed` nav, which is out of
+     flow, adds --nav-height here. It lives in the section-rhythm group because
+     --spacing-nav is already the nav's own height, and in the --spacing-*
+     namespace because that is what generates `pt-*`. */
+  --spacing-section-nav: var(--spacing-section-md);
 
   /* Control heights live in the spacing namespace so `h-nav` and `h-control-md`
      generate. --nav-height is also read directly in CSS. */
@@ -652,7 +656,7 @@
     background-color: var(--bg-base);
     -webkit-text-size-adjust: 100%;
     scroll-behavior: smooth;
-    /* Anchor targets clear the fixed nav instead of hiding beneath it.
+    /* Anchor targets clear the sticky nav instead of hiding beneath it.
        --sticky-offset is the total height of everything pinned to the top; a page
        that stacks a second bar under the nav (the styleguide's index) raises it,
        and every in-page link stays correct without touching this rule. */

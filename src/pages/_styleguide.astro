@@ -475,9 +475,9 @@ const INDEX = [
           }
         </ul>
         <p class="sg-meta measure">
-          <span class="sg-mono">--spacing-section-nav</span> is derived, never measured:
-          <span class="sg-mono">calc(var(--nav-height) + var(--spacing-section-md))</span>. It stays correct when
-          either input moves.
+          <span class="sg-mono">--spacing-section-nav</span> is one <span class="sg-mono">md</span> step: the nav
+          is sticky, in flow, and already takes its own height. Only a fixed nav would add
+          <span class="sg-mono">--nav-height</span> to it.
         </p>
       </div>
     </div>
@@ -585,10 +585,10 @@ const INDEX = [
         <div class="gap-2xs flex flex-col">
           <div class="sg-diagram">
             <div class="sg-pad" style="height: var(--spacing-section-nav)"><span class="sg-pad-label">spaceTop=nav</span></div>
-            <div class="sg-diagram-content">first section clears the fixed nav</div>
+            <div class="sg-diagram-content">first section below the sticky nav</div>
             <div class="sg-pad" style="height: var(--spacing-section-md)"></div>
           </div>
-          <p class="sg-meta">derived, never measured</p>
+          <p class="sg-meta">one md step under a sticky nav</p>
         </div>
 
         <div class="gap-2xs flex flex-col">
