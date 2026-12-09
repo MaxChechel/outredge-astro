@@ -6,7 +6,7 @@
 // worse trade than 30 lines. Node's built-in WebSocket makes it dependency-free.
 
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 /** Where Chrome lives, in the order worth trying. Override with CHROME=. */
@@ -178,6 +178,31 @@ export const PORT = Number(process.env.PORT ?? 4321);
 export const BASE = `http://localhost:${PORT}`;
 
 /**
+ * The pages added AS CONTENT (src/content/pages/*.md with a `slug`), which
+ * src/pages/[slug].astro builds. EVERY one is swept, not one per shape: each is
+ * its own list of sections, so each is its own shape. And they are read from the
+ * content, not written below, because whoever adds one in Editing mode may not
+ * touch scripts/ (scripts/verify/edit-scope.mjs) — a page that had to be listed
+ * here by hand would ship unswept.
+ *
+ * Read with a line match, not a YAML parser (dependencies are default-no): the
+ * schema allows one `slug: <word>` line in the frontmatter, and if this ever
+ * misreads one, the contract `swept pages cover the build` fails on the page it
+ * missed.
+ */
+export function contentPages(dir = resolve('src/content/pages')) {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir, { recursive: true })
+    .filter((f) => String(f).endsWith('.md'))
+    .flatMap((f) => {
+      const front = readFileSync(resolve(dir, String(f)), 'utf8').match(/^---\n([\s\S]*?)\n---/)?.[1] ?? '';
+      const slug = front.match(/^slug:\s*['"]?([^'"\s#]+)['"]?\s*(?:#.*)?$/m)?.[1];
+      return slug ? [`/${slug}`] : [];
+    })
+    .sort();
+}
+
+/**
  * Every page the build emits with the styleguide route on. PROJECT: extend as
  * real pages land — a page that is not in this list is a page nothing verifies.
  *
@@ -187,7 +212,7 @@ export const BASE = `http://localhost:${PORT}`;
  * one page per distinct SHAPE is the rule — the members that between them
  * render every optional branch and every section type — not every member.
  */
-export const PAGES = ['/', '/contact', '/styleguide', '/404'];
+export const PAGES = ['/', '/contact', '/styleguide', '/404', ...contentPages()];
 
 /** §9's widths. Not negotiable, and not a sample. */
 export const WIDTHS = [320, 360, 390, 430, 768, 1024, 1440];
