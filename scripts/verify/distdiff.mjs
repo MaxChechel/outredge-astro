@@ -4,15 +4,15 @@
 // changed". Source cannot show that; the build can. This builds a git ref and
 // the working tree and compares them:
 //
-//   - the list of files outside `_astro/`, and each one byte for byte;
-//   - every `_astro/` file by its name with the content hash taken out, and
-//     then by its bytes. Comparing names alone would pass a CSS change: the
-//     hash moves, the HTML differs only in that hash, and the rule that changed
-//     is never looked at.
-//
-// HTML is compared with `_astro/` hashes taken out of it, so a page whose only
-// difference is a stylesheet's new name reports the stylesheet, not the page.
-// A page that differs is shown as a diff with one tag per line.
+//   - every `_astro/` file by its BYTES first: one with the same bytes in both
+//     builds is the same file, whatever it is now called. The rest are paired
+//     by name with the content hash taken out, and each pair is diffed.
+//     Comparing names alone would pass a CSS change: the hash moves, the HTML
+//     differs only in that hash, and the rule that changed is never looked at;
+//   - the files outside `_astro/`, byte for byte, with every `_astro/`
+//     reference in them reduced to the file it was paired with — so a page
+//     whose only difference is a stylesheet's new name is not reported, and the
+//     stylesheet is. A page that differs is shown with one tag per line.
 //
 // Any difference is either a bug or a decision: fix it, or record it (WORKLOG,
 // or AUDIT.md in a project). This script does not judge which.
@@ -97,13 +97,13 @@ const showDiff = (name, a, b) => {
 
 console.log(`distdiff: ${labelA} → ${labelB}\n`);
 
-// _astro/ first, because every page refers to it.
-//
-// An asset with the same bytes in both builds is the same asset, whatever it is
-// called: Vite names a shared CSS chunk after the first module in it, so adding
-// a component can rename a chunk without changing a byte of it. Those are
-// matched by content. What is left is paired by name with the hash taken out,
-// and those pairs are the assets that changed.
+const differences = [];
+const report = (line) => {
+  differences.push(line);
+  console.log(line);
+};
+
+// 1. _astro/: matched by content, then the rest paired by name.
 const assetsOf = (dir) => {
   const m = new Map(); // file → sha
   if (existsSync(join(dir, '_astro'))) {
@@ -116,23 +116,77 @@ const astroB = assetsOf(B);
 const shasB = new Set(astroB.values());
 const shared = new Set([...astroA.values()].filter((h) => shasB.has(h)));
 
-// What an `_astro/` reference becomes before two texts are compared: the same
-// token in both builds when the bytes behind it are the same, else the name
-// without its hash (and the asset itself is judged below).
-const token = (assets) => (f) => {
-  const h = assets.get(f);
-  return h && shared.has(h) ? `=${h.slice(0, 12)}` : unhash(f);
-};
-const normalise = (text, assets) =>
-  text.replace(/\/_astro\/([^"'\s)?#,]+)/g, (_, f) => `/_astro/${token(assets)(f)}`);
+/* SAME BYTES, NEW NAME. Vite names a shared CSS chunk after the first module in
+   it, so adding a component can rename a chunk without changing a byte of it.
+   Information, not a difference. */
+for (const [fa, h] of astroA) {
+  if (!shared.has(h)) continue;
+  const fb = [...astroB].find(([, hb]) => hb === h)[0];
+  if (unhash(fa) !== unhash(fb)) console.log(`  (same bytes, new name: _astro/${fa} → _astro/${fb})`);
+}
 
-const differences = [];
-const report = (line) => {
-  differences.push(line);
-  console.log(line);
+/** The assets with no byte-identical twin, by name without the hash. */
+const byName = (assets) => {
+  const m = new Map(); // key → file
+  for (const [f, h] of assets) {
+    if (shared.has(h)) continue;
+    const key = unhash(f);
+    if (m.has(key)) fail(`two changed files in _astro/ unhash to ${key} (${m.get(key)} and ${f}); the name pattern needs work.`);
+    m.set(key, f);
+  }
+  return m;
 };
+const changedA = byName(astroA);
+const changedB = byName(astroB);
+/* RENAMED AND CHANGED AT ONCE: a change that adds a component and a rule moves
+   the shared stylesheet's name and its bytes together. When exactly one
+   unpaired file of a kind is left on each side, it is the same file: pair it,
+   so its diff is shown rather than two "only in" lines that hide it. */
+for (const ext of new Set([...changedA.keys()].map((k) => k.split('.').pop()))) {
+  const lone = (m, other) => [...m.keys()].filter((k) => k.endsWith(`.${ext}`) && !other.has(k));
+  const [a, b] = [lone(changedA, changedB), lone(changedB, changedA)];
+  if (a.length === 1 && b.length === 1) {
+    console.log(`  (renamed: _astro/${changedA.get(a[0])} → _astro/${changedB.get(b[0])}; compared as one file)`);
+    changedB.set(a[0], changedB.get(b[0]));
+    changedB.delete(b[0]);
+  }
+}
 
-// 1. Everything outside _astro/, byte for byte.
+/* What an `_astro/` reference becomes before two texts are compared: one token
+   for both sides when the bytes are the same, else the key the asset is
+   compared under — so an asset that changed is reported once, as itself, and
+   not again in every page that links it. */
+const keyOf = (assets, changed) => {
+  const keys = new Map([...changed].map(([k, f]) => [f, k]));
+  return (f) => {
+    const h = assets.get(f);
+    return h && shared.has(h) ? `=${h.slice(0, 12)}` : (keys.get(f) ?? unhash(f));
+  };
+};
+const tokenA = keyOf(astroA, changedA);
+const tokenB = keyOf(astroB, changedB);
+const REF = /\/_astro\/([^"'\s)?#,]+)/g;
+const normA = (text) => text.replace(REF, (_, f) => `/_astro/${tokenA(f)}`);
+const normB = (text) => text.replace(REF, (_, f) => `/_astro/${tokenB(f)}`);
+
+for (const [k, f] of changedA) if (!changedB.has(k)) report(`  only in ${labelA}: _astro/${f}`);
+for (const [k, f] of changedB) if (!changedA.has(k)) report(`  only in ${labelB}: _astro/${f}`);
+for (const [k, fa] of changedA) {
+  const fb = changedB.get(k);
+  if (!fb) continue;
+  const a = readFileSync(join(A, '_astro', fa));
+  const b = readFileSync(join(B, '_astro', fb));
+  if (!TEXT.test(k)) {
+    report(`  differs: _astro/${k} (${a.length} → ${b.length} bytes)`);
+    continue;
+  }
+  const [ta, tb] = [normA(a.toString('utf8')), normB(b.toString('utf8'))];
+  if (ta === tb) continue; // only the names of what it refers to moved
+  report(`  differs: _astro/${k}`);
+  showDiff(`_astro/${k}`, ta.replace(/([;{}])/g, '$1\n'), tb.replace(/([;{}])/g, '$1\n'));
+}
+
+// 2. Everything outside _astro/, byte for byte.
 const isAsset = (f) => f.startsWith('_astro/');
 const pagesA = files(A).filter((f) => !isAsset(f));
 const pagesB = files(B).filter((f) => !isAsset(f));
@@ -146,46 +200,10 @@ for (const f of pagesA.filter((f) => pagesB.includes(f))) {
     report(`  differs: ${f} (${a.length} → ${b.length} bytes)`);
     continue;
   }
-  const [ta, tb] = [normalise(a.toString('utf8'), astroA), normalise(b.toString('utf8'), astroB)];
-  if (ta === tb) continue; // only asset names moved; the assets are judged below
+  const [ta, tb] = [normA(a.toString('utf8')), normB(b.toString('utf8'))];
+  if (ta === tb) continue; // only asset names moved; the assets were judged above
   report(`  differs: ${f}`);
   showDiff(f, ta, tb);
-}
-
-// 2. _astro/: matched by content, then the rest paired by unhashed name.
-const byName = (assets) => {
-  const m = new Map(); // unhashed name → file, for the assets with no twin
-  for (const [f, h] of assets) {
-    if (shared.has(h)) continue;
-    const key = unhash(f);
-    if (m.has(key)) fail(`two changed files in _astro/ unhash to ${key} (${m.get(key)} and ${f}); the name pattern needs work.`);
-    m.set(key, f);
-  }
-  return m;
-};
-const renamed = [...astroA]
-  .filter(([, h]) => shared.has(h))
-  .map(([f, h]) => [f, [...astroB].find(([, hb]) => hb === h)[0]])
-  .filter(([fa, fb]) => unhash(fa) !== unhash(fb));
-for (const [fa, fb] of renamed) console.log(`  (same bytes, new name: _astro/${fa} → _astro/${fb})`);
-
-const changedA = byName(astroA);
-const changedB = byName(astroB);
-for (const [k, f] of changedA) if (!changedB.has(k)) report(`  only in ${labelA}: _astro/${f}`);
-for (const [k, f] of changedB) if (!changedA.has(k)) report(`  only in ${labelB}: _astro/${f}`);
-for (const [k, fa] of changedA) {
-  const fb = changedB.get(k);
-  if (!fb) continue;
-  const a = readFileSync(join(A, '_astro', fa));
-  const b = readFileSync(join(B, '_astro', fb));
-  if (!TEXT.test(k)) {
-    report(`  differs: _astro/${k} (${a.length} → ${b.length} bytes)`);
-    continue;
-  }
-  const [ta, tb] = [normalise(a.toString('utf8'), astroA), normalise(b.toString('utf8'), astroB)];
-  if (ta === tb) continue; // only the names of what it refers to moved
-  report(`  differs: _astro/${k}`);
-  showDiff(`_astro/${k}`, ta.replace(/([;{}])/g, '$1\n'), tb.replace(/([;{}])/g, '$1\n'));
 }
 
 const total = pagesA.length + astroA.size;
