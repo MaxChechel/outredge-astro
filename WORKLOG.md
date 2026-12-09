@@ -1136,3 +1136,52 @@ client tiers, agent editing the default) and a new §13 Agent editing.
 31. Push `phase-2-promote-traps` and `phase-3-agent-editing` and open PRs?
 32. Keep the example page `faq.md` in the template (a client project replaces
     it), and its footer link?
+
+## 2026-12-09 — Template: CentiPack backport, Gate 3 rulings
+
+The human answered the Gate 3 questions with "do it". Read as yes to 27, 28,
+31 and 32; 29 (which proposals) is a choice and stays open; 30 is deferred,
+for the reason below.
+
+**27 — branch rewritten.** `phase-3-agent-editing` was rebuilt on faffa9d
+(unpushed until now): every commit authored by the human's identity, and
+public/_redirects' deletion moved into the F8 commit, which now follows the
+content commit. The final tree equals the old tip (`git diff d71e07b a522b50`
+is empty). Old → new:
+
+| old | new | subject |
+| --- | --- | --- |
+| fb223b8 | ff49bed | Pages, menus and sections as content |
+| 5de018d | 29c5351 | Redirects as content (F8), now second |
+| 4e15d67 | e3a376f | Clip owns its script |
+| cdfd99e | 4c013e8 | Harness: content pages swept; scope and urls jobs |
+| 447c76b | 1abed45 | Editing mode and its six skills |
+| 63d06dd | afd1d77 | What the six skill runs found |
+| d71e07b | a522b50 | WORKLOG: Phase 3 |
+
+The Phase 3 entry above cites the old hashes, and its two deviations (wrong
+author, deletion one commit early) no longer hold for the branch as pushed.
+It stands as written; this entry supersedes it on those points.
+
+**28 — spec diff applied** as drafted (80c96b9).
+
+**31 — both branches pushed; PRs stacked**: phase-2 against
+phase-1-bugs-harness (PR #1 is still open), phase-3 against phase-2. Opened in
+the human's browser (no `gh` here).
+
+**32 — the example page stays**, with its footer link. A client project
+replaces it.
+
+**30 deferred, not done: `scope` and `urls` are not required on `main` yet.**
+PR #1 and the phase-2 PR run the old workflow, which has neither job; a
+required check that never reports leaves a PR waiting for ever. Require them
+once phase-3 is on `main`. The `dev-change` label is still needed before that
+(C37): phase-3's own PR is a code change, so its `scope` job fails until the
+label exists and is applied.
+
+### Open questions
+
+29. Which of F12a–h and F13 to build? (unchanged)
+33. After phase-3 merges: require `scope` and `urls` on `main`, and create the
+    `dev-change` label — by the human, or by the agent in the browser as for
+    `verify`?
