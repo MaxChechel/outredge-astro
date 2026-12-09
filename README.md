@@ -57,10 +57,11 @@ real output:
 | contrast matrix | every text token on every background in every theme clears 4.5:1, computed **from the built CSS**; control boundaries clear 3:1 |
 | dead classes | every class that reaches the browser resolves to a rule, matching built HTML against built CSS. A class that styles nothing fails the run |
 | JS census | every script in `dist` is named, justified and inside its gzipped budget. An undeclared one fails the run |
-| overflow + structure | no horizontal overflow at 320/360/390/430/768/1024/1440, exactly one `h1`, zero heading skips, every image with dimensions and a non-null alt |
+| overflow + structure | no horizontal overflow at 320/360/390/430/768/1024/1440, exactly one `h1` and it is the first heading, zero heading skips, every image with dimensions and a non-null alt |
 | keyboard | real Tab presses: every enabled control reachable, every focus visible, no ARIA impostors |
+| reveal contract | every scroll-reveal group: visible with scripting off, visible under reduced motion, revealed by the head failsafe when the module throws, and arriving when scrolled to |
 | axe-core | wcag2a/aa, 21a/aa, 22aa and best-practice, at 390 and 1440, zero violations |
-| build contracts | rules the compiler cannot enforce, asserted against the built HTML and source: a form with no configured endpoint ships disabled, `as` is reserved for Section, a production build emits no styleguide route |
+| build contracts | rules the compiler cannot enforce, asserted against the built HTML and source: a form with no configured endpoint ships disabled, `as` is reserved for Section, a production build emits no styleguide route, every build ships a noindexed `404.html`, `PAGES` covers every static page and every dynamic route family the build emits, and the reveal module runs before DOMContentLoaded on every page that reveals |
 
 **Every check reports its own executed count, and a check reporting zero fails
 the run even with zero failures.** A verification that cannot say how much it
@@ -84,7 +85,14 @@ harness reported 77 page/width checks and 22 axe runs — all passing, all about
 somebody else's website. Counting how much you verified is necessary and not
 sufficient; you also have to know what you verified.
 
-Needs Google Chrome. Set `CHROME=/path/to/chrome` if it is somewhere unusual.
+Needs Node 24 (`.nvmrc`) and Google Chrome. Set `CHROME=/path/to/chrome` if it is
+somewhere unusual. `PORT=4331 npm run verify` serves and measures on 4331; each
+check's Chrome takes a free debugging port and a profile under `.verify/chrome/`,
+so two checkouts can verify at the same time.
+
+CI runs the same command on a clean checkout (`.github/workflows/verify.yml`).
+That is the run to believe: a developer machine is not a clean room — a stray
+`~/node_modules/@types/node` once made `astro check` pass locally for two months.
 
 ### `npm run lighthouse`
 
@@ -212,7 +220,12 @@ recreating gutters, no `py-*` recreating section rhythm, no `mx-auto` — and mo
 of those do not compile, which is deliberate.
 
 Add every new page to `PAGES` in `scripts/verify/lib/cdp.mjs`. **A page that is
-not in that list is a page nothing verifies.**
+not in that list is a page nothing verifies** — and the build contracts fail
+until it is (for a dynamic route, one page per shape it renders).
+
+The first section on a page takes `spaceTop="nav"`. Scroll reveal is opt-in per
+Section (`reveal`), never on the first section, and its direct children are what
+arrive — see §12.2 and the comment on Section's `reveal` prop.
 
 ### 8. Forms
 
@@ -233,6 +246,12 @@ expensive failure a marketing site has.
   of indexed URLs — export them from Search Console and the old CMS, do not
   guess. §8's rule is that old URLs 301, never 404.
 - Secrets are environment variables. Nothing secret enters this repo.
+- After the first deploy, `curl -sI https://<origin>/no-such-page` must answer
+  **404**. `src/pages/404.astro` is what makes it; without `404.html` Cloudflare
+  Pages answers every unknown URL with the home page and a 200. The build checks
+  the file exists; only the deployed host can show the status.
+- **GitHub (human setup):** Actions enabled, and branch protection on `main`
+  requiring the `verify` job from `.github/workflows/verify.yml`.
 
 ### 10. Verify, then hand over
 
@@ -252,12 +271,16 @@ ARCHITECTURE.md          the rules. Law.
 AGENTS.md                the agent operating contract (CLAUDE.md symlinks to it)
 src/consts.ts            site identity — the first file a new project edits
 WORKLOG.md               append-only: decisions, reasoning, bugs with root cause
+.nvmrc                   the Node major (24); CI reads it
+.github/workflows/       verify.yml — `npm run verify` on a clean checkout
 src/styles/global.css    the single source of truth for every token.
                          In this repo it is also documentation — every layer
                          opens with its rule and the trap that rule avoids.
 src/styles/springs.css   GENERATED by scripts/springs/. Do not hand-edit.
 src/components/
   Section.astro          the page grammar. The only page-level parent.
+  RevealScript.astro     loads the reveal module; Section renders it only when
+                         a section sets `reveal`
   atoms/                 Button, TextLink, FormField (text · textarea · select ·
                          checkbox · radio), Logo, ClientLogo, VisuallyHidden,
                          JsonLd
@@ -268,6 +291,7 @@ src/scripts/             one vanilla module per behaviour, loaded once per page
 src/lib/                 urls, media, and the collection adapters
 src/content.config.ts    collections. CMS-shaped from the first commit.
 src/pages/
+  404.astro              what makes an unknown URL answer 404 on Pages. Keep it.
   _styleguide.astro      env-gated: injected in dev and with INCLUDE_STYLEGUIDE=1,
                          emitted by no production build
 functions/api/           Cloudflare Pages Functions

@@ -505,3 +505,209 @@ and phase order approved as proposed.
 
 **Phase 1 order:** A12 → B16 → A10 → A9 → A11+D13 → A5 → B15 → B13 → B12 → B14.
 
+---
+
+## 2026-12-09 — Template: CentiPack backport, Phase 1 (bugs and harness)
+
+*Template work; same placement note as the 2026-10-01 entries.* Order as ruled
+at Gate 0. Every new check fault-injected red before it counted; each fault
+reverted and the file compared byte-for-byte with its saved copy.
+
+**A12 — `@types/node`; Node pinned.** `.nvmrc` = `24`; `@types/node@^24.19.4`
+as a devDependency (ruled in, Q8/Q9). Reproduced from a copy of the repo
+outside the home folder (this machine's `~/node_modules/@types/node` hides it
+everywhere under `~`): `astro.config.mjs:23:19 — error ts(2591): Cannot find
+name 'process'`, 1 error, exit 1. Same copy after the fix: 0 errors, exit 0.
+`npm audit` reports 9 vulnerabilities (3 moderate, 6 high) in the existing tree;
+not introduced by a types-only package, not investigated here.
+
+**B16 — CI.** `.github/workflows/verify.yml`: one job, `verify`, ubuntu-24.04,
+checkout/setup-node v5, Node from `.nvmrc`, `npm ci`, the AppArmor sysctl for
+Chrome's sandbox, `npm run verify`. The `scope` and `urls` jobs arrive with F2/F8
+in Phase 3. **Not run:** nothing here can trigger GitHub Actions; its first run
+is the first push, which is the human's. Human setup: Actions on, branch
+protection requiring `verify` (README §9).
+
+**A10 — 404.** `src/pages/404.astro`, noindexed. Contract `404 page ships`:
+every shipped build has `404.html`, it says noindex, the sitemap omits it.
+Faults: page removed → 3 failures ("no 404.html — Cloudflare Pages will answer
+every unknown URL with the home page and a 200"); `noindex` dropped → 3; the
+sitemap's `404` filter removed → 3. The status itself is post-deploy: README §9
+now says `curl -sI <origin>/no-such-page` must answer 404.
+
+**A9 — page-top step.** **Not latent here, contrary to the notes:** `/` and
+`/contact` both use `spaceTop="nav"`. Measured padding-top of the first
+section, before → after: 128 → 64px at 320, 144 → 80px at 1440; every first
+heading 64px higher. Token is now `var(--spacing-section-md)`; the styleguide's
+description and the anchor-offset comment no longer say "fixed nav". Spec §4.4
+diff at Gate 1, not applied.
+
+**A11 + D13 — scroll reveal, wired.** Shape as ruled (Q10): the group triggers,
+its direct children move, the hidden state is under `html.js`, and the failsafe
+is in the inline head script. Pieces: `src/scripts/reveal.ts` (292 B gzipped),
+the head script in BaseLayout (217 B gzipped, every page), the CSS in global.css
+§8, `RevealScript.astro`, the `reveal contract` check, a settle step in axe and
+the keyboard walk. Opted in: `/`'s card section and CTA band, the styleguide's
+motion section. Hero sections excluded.
+
+Decisions, with reasons:
+1. **Failsafe at DOMContentLoaded, keyed on a readiness attribute**, not a
+   timer. A deferred module always runs before DOMContentLoaded; its last line
+   sets `data-reveal-ready`. Missing then means it failed or threw, so the head
+   script reveals every group. No timer, so it cannot fire on a working page
+   (C28's "reveal everything after 3s" disabled the feature below the fold).
+   CentiPack's commit message for this ("there is no path where failing to
+   load loses a word") was wrong; D13's caveat is right, and the check's
+   state 3 is the proof.
+2. **A keyframe animation, not a transition.** A transition is a shorthand: on
+   a child it replaces the child's own transition list (CentiPack lost button
+   hover easing that way). And in `@layer components` it loses to any Tailwind
+   `transition-*` utility on the child, which would then pop in. An animation
+   collides with neither. Animated: opacity and `translate`, which composes
+   with a child's own `transform`.
+3. **Reduced motion never hides**: the hidden rule is declared only inside
+   `prefers-reduced-motion: no-preference`, replacing the old `!important`
+   override.
+4. **Loaded only where used** (§6): Section renders `<RevealScript />` behind
+   its `reveal` prop. An Astro `<script>` directly in Section would ship on
+   every page. Verified in the build: the module is on `/` and `/styleguide`
+   only, the head script on all four.
+5. **C28's margin**: `rootMargin: '9999px 0px -12% 0px'`, so a group the page
+   jumped past is revealed.
+6. **axe and keyboard drop `html.js`** before measuring, so they read the
+   settled page, not a mid-fade one. This is not a weakening: the hidden states
+   are the reveal check's job, and it presses them all.
+
+The check, at 390×640 so later groups start below the fold. It presses four
+states: scripting off, reduced motion, module failing (IntersectionObserver
+stubbed out, so the module throws), and a top-to-bottom read. It also asserts at
+least one group was hidden before it was reached. Faults, each exit 1 with its
+own message:
+- `html.js` guard removed → "CONTENT HIDDEN WITHOUT JAVASCRIPT" (`/`,
+  `/styleguide`);
+- head failsafe disabled → "CONTENT LOST WHEN THE REVEAL MODULE FAILS";
+- reduced-motion gate removed → "CONTENT HIDDEN UNDER REDUCED MOTION";
+- module never marks `in` → "REVEAL NEVER ARRIVED", 0 of 2 / 0 of 1;
+- hidden rule deleted (feature gone) → "NOTHING WAS EVER HIDDEN". Without
+  this assertion the first three states would pass with the feature deleted.
+
+**A5 — logo.** `flex-none` on the logo link, comment beside it (Q15).
+
+**B15 — Chrome ports and profiles.** `connect(name)` launches Chrome on
+`--remote-debugging-port=0` and reads the port it took from `DevToolsActivePort`
+in its profile. The profile is `.verify/chrome/<name>` inside this repo, wiped
+first. No fixed port (was 9400/9401/9402) and no `/tmp/<name>` shared across
+checkouts. `eval()` now fails naming the check, the page and the cause.
+Demonstrated: a probe that throws → `verify(evalguard-demo) on
+http://localhost:4321/contact: page threw — TypeError: …`; a call CDP rejects →
+`… CDP refused Runtime.evaluate — Invalid parameters`. Was `Cannot read
+properties of undefined`. Concurrency: two full `npm run verify` runs at once,
+this repo on 4321 and a copy on `PORT=4331`: both PASS, 10 checks, 720
+assertions each.
+
+**B13 — one PORT.** `PORT` and `BASE` are both in `lib/cdp.mjs`; run.mjs
+imports PORT. The `BASE` env override is gone: two settings for one fact is the
+bug. Red path, with builds made to differ (the copy's `/` title changed) and
+this repo's build held on 4321: copy with the fix, `PORT=4331` → measures 4331,
+sweep PASS. Copy with the old BASE line → measures 4321, and the referent guard
+stops the run ("IS NOT SERVING dist/ … actually served: outredge-system — the
+Astro starter").
+
+**B12 — the first heading is the h1** (sweep). Fault: an `sr-only` h2 in the
+nav → 28 failures, "first heading is not the h1: h2 "Site menu" comes before
+it", every page × width.
+
+**B14 — page coverage** (contract `swept pages cover the build`): every static
+page in dist/ is in PAGES, every dynamic route family has a member there, and
+every PAGES entry is built. `/404` added to PAGES. Faults: `/404` dropped →
+"/404 is built (src/pages/404.astro) and nothing sweeps it"; a two-page
+`demo/[name].astro` → "builds 2 page(s) (/demo/one, /demo/two) and PAGES names
+none"; `/gone` in PAGES → "which dist/ does not emit". Section-type coverage
+waits for F4 (Phase 3), when section types exist.
+
+**README:** verify table, Node/CI/PORT notes, step 7 (coverage, reveal), step 9
+(post-deploy 404 check, GitHub setup), repo map.
+
+**Spec:** §2.1, §4.4, §6, §9, §12.2, §12.3 diff prepared for Gate 1, NOT
+applied (brief: apply only on a ruling).
+
+**Measured:** `npm run verify` **PASS, 10 checks, 720 assertions** (was 9/610).
+Census: 3,513 B gzipped across all pages' scripts; no page carries more than the
+head script (217 B) + reveal (292 B) above its old load. Lighthouse (wrangler@4,
+mobile, pre-CDN): `/` 100/100/100/100, `/styleguide` 100/100/100/—.
+
+**Open questions**
+
+19. Apply the Gate 1 spec diff as drafted?
+20. CI's first run happens on the first push. Nothing here can show the workflow
+    green; until it has run once, B16 is written, not verified.
+21. `npm audit`: 9 existing vulnerabilities (3 moderate, 6 high). Look at them
+    now, or leave them as a separate task?
+
+---
+
+## 2026-12-09 — Template: CentiPack backport, Gate 1 review
+
+*Template work; same placement note as the 2026-10-01 entries.* The human
+approved Gate 1 with two changes and three rulings.
+
+**1. The head failsafe's loading assumption, stated and asserted.** The
+failsafe is correct only while `reveal.ts` is a deferred script (`type="module"`
+or `defer`, no `async`), which the browser runs before DOMContentLoaded. Loaded
+`async`, imported dynamically or lazy-loaded, the module would run after the
+failsafe, and every reveal would be switched off with nothing looking broken.
+Now written in §12.2, and beside the head script, `RevealScript.astro` and the
+module. New contract `reveal runs before DOMContentLoaded`: every built page
+with a `data-reveal-group` element must load the module (found by
+`--reveal-index`) in a deferred script, inline or by src, across all three
+builds.
+
+- **First run failed on its own probe:** 6 false failures. The head
+  failsafe's selector string contains `data-reveal-group`, so every page looked
+  like it had a group. It now matches the attribute on an element. Green: 4
+  pages (`/` and `/styleguide` in dist, `/` in production and configured).
+- Faults, each exit 1:
+  - `import('../scripts/reveal')` → "looks dynamically imported";
+  - an inline `type="module" async` stand-in → "loaded `async`";
+  - Section not rendering `<RevealScript />` → "has a data-reveal-group and no
+    reveal module".
+
+**2. B14: the contract already matched the spec.** My Gate 1 report described
+it loosely. As written it requires every static route in `PAGES`, and one member
+of each dynamic family, not all of them. Shown: a two-page `demo/[name].astro`
+with only `/demo/one` in PAGES → green ("6 page(s) emitted, 5 swept; 1 dynamic
+route family"). The "one per distinct shape" half is the list's judgment,
+recorded in the PAGES comment; no build can tell shapes apart.
+
+**19 — spec diff applied** as drafted, plus the loading-assumption text in §12.2
+and its assertion in §9.
+
+**20 — commits** on `phase-1-bugs-harness`, not pushed. The human pushes and
+opens the PR, which is CI's first run. Human setup, in README §9: Actions
+enabled; branch protection on `main` requiring `verify`.
+
+**21 — `npm audit`, recorded and left alone** (separate dependency task, no
+upgrades in this phase). 9 findings: 3 moderate, 6 high.
+
+| package | severity | how it arrives | ships to visitors? |
+| --- | --- | --- | --- |
+| astro ≤7.4.6 | moderate | direct | no |
+| zod <4.6.6 | high | direct (content schemas) | no |
+| devalue ≤5.9.2 | high | astro | no |
+| sharp <0.35.5 (librsvg) | high | astro (image pipeline, `build-icons.mjs`) | no |
+| smol-toml ≤1.8.0 | moderate | astro, @astrojs/mdx | no |
+| undici 8.0.0–8.12.1 | high | astro → unifont | no |
+| vite 8.3.0–8.3.2 (launch-editor) | high | astro, @tailwindcss/vite | no; dev server only |
+| source-map-js 1.0.0–1.2.1 | high | @tailwindcss/vite, vite | no |
+| fast-uri 3.0.0–3.1.8 | moderate | @astrojs/check → yaml-language-server | no; type-check only |
+
+"Ships to visitors" means code that runs on the site. No browser script in
+`src/scripts/` and nothing in `functions/api/contact.ts` imports an npm package,
+so all nine run at build or dev time only. Two still matter there. The astro
+advisories concern rendered output (attribute injection through dynamic tag
+names; CSS injection in View Transitions). The only dynamic tag here is
+Section's, from a closed union, and View Transitions are not used. sharp
+processes images at build, so a hostile image in content is the exposure.
+
+22. **Open: dependency task.** Upgrade astro (and its transitive set), zod and
+    the Tailwind/Vite pair; re-run verify and Lighthouse; record before/after.
