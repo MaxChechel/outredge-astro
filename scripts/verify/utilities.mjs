@@ -26,6 +26,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { result, line, passed } from './lib/report.mjs';
 import { isMain } from './lib/main.mjs';
+import { ensureBuild } from './lib/builds.mjs';
 
 const DIST = process.env.DIST ?? 'dist';
 
@@ -144,9 +145,128 @@ export function utilities() {
   });
 }
 
+/* ==========================================================================
+   THE OTHER DIRECTION — EVERY RULE HAS A CLASS THAT USES IT.
+
+   The check above asks whether each class in the markup has a rule. This one
+   asks whether each class a rule targets reaches the markup — because the
+   Tailwind scanner reads source AS TEXT, comments and prose included, and
+   generates a utility for any word it recognises. A comment that named the
+   two classes a nav fix used shipped a `.-my-xs` rule nothing used; only a diff
+   of the built CSS found it. Bytes every visitor downloads, for nothing.
+
+   "Used" means: in a class attribute in ANY shipped build (styleguide,
+   production, configured — env-gated markup is real markup), or set at runtime
+   by a shipped script (`classList.add/toggle/replace` with a literal). The CSS
+   read is the styleguide build's, the superset.
+
+   What is declared below was the residue when this check was written (after
+   global.css stopped the scanner reading the repo's docs and harness), each
+   name listed exactly — no patterns — so anything NEW fails. Shrink the list;
+   never grow it to get to green (AGENTS.md).
+   ========================================================================== */
+
+const UNUSED_BY_DESIGN = [
+  {
+    names: ['clip', 'clip-toggle', 'clip-icon', 'is-playing'],
+    why: 'Clip, the MDX vocabulary video, is on no page in the starter; its rules ship for the project whose content uses it.',
+  },
+  {
+    names: ['pt-section-none', 'pt-section-sm', 'pb-section-none', 'pb-section-sm'],
+    why: "Section's spacing props: each value is a literal so the scanner sees it (global.css header); the starter's pages use some values, a project's use others.",
+  },
+  {
+    names: ['mx-auto', 'border-collapse', 'appearance-none', 'text-accent', 'ease-spring-snappy', 'p-sm'],
+    why: 'Named in documentation — the styleguide and component comments must name the classes they explain, and the scanner reads them.',
+  },
+  {
+    names: [
+      'collapse', 'container', 'contents', 'filter', 'fixed', 'inline', 'invert', 'lowercase', 'outline',
+      'resize', 'shrink', 'static', 'transform', 'transition', 'underline', 'visible',
+    ],
+    why: 'Plain English words in comments and prose that are also utility names. A few bytes each; rewriting prose to dodge the scanner is not worth it.',
+  },
+];
+
+/** Class names a selector prelude targets, unescaped. */
+const selectorClasses = (css) => {
+  const out = new Set();
+  for (const m of css.matchAll(/([^{}]+)\{/g)) {
+    const prelude = m[1].trim();
+    if (prelude.startsWith('@')) continue;
+    for (const c of prelude.matchAll(/\.((?:\\.|[\w-])+)/g)) out.add(c[1].replace(/\\(.)/g, '$1'));
+  }
+  return out;
+};
+
+export function unusedRules() {
+  const css = walk(DIST)
+    .filter((f) => f.endsWith('.css'))
+    .map((f) => readFileSync(f, 'utf8'))
+    .join('\n');
+  if (!css.trim()) throw new Error(`verify: ${DIST}/ contains no CSS.`);
+  const targeted = selectorClasses(css);
+
+  const used = new Set();
+  const notes = [];
+  const dirs = [DIST];
+  for (const name of ['production', 'configured']) {
+    const b = ensureBuild(name);
+    if (!b.ok) return result('unused rules', { checks: 1, failures: 1, notes: [`${name} build failed — ${b.log}`] });
+    dirs.push(b.dir);
+  }
+  for (const dir of dirs) {
+    for (const file of walk(dir)) {
+      if (!/\.(html|js|mjs)$/.test(file)) continue;
+      const text = readFileSync(file, 'utf8');
+      if (file.endsWith('.html')) {
+        for (const m of text.matchAll(/\sclass="([^"]*)"/g)) m[1].split(/\s+/).forEach((n) => n && used.add(n));
+      }
+      for (const m of text.matchAll(/classList\.(?:add|toggle|replace)\(([^)]*)\)/g)) {
+        for (const q of m[1].matchAll(/['"`]([\w-]+)['"`]/g)) used.add(q[1]);
+      }
+    }
+  }
+
+  const declared = new Map();
+  for (const d of UNUSED_BY_DESIGN) for (const n of d.names) declared.set(n, d);
+
+  let failures = 0;
+  const excused = [];
+  for (const name of [...targeted].sort()) {
+    if (used.has(name)) continue;
+    if (declared.has(name)) {
+      excused.push(name);
+      continue;
+    }
+    failures++;
+    notes.push(`UNUSED RULE ".${name}" — the built CSS targets it and no shipped build uses it.`);
+  }
+  if (failures) {
+    notes.push(
+      '    Usually a class NAMED IN A COMMENT or in prose: the Tailwind scanner reads text, so naming a utility generates it. ' +
+        'Describe it instead, or remove the rule. Declaring it below is for a class that is real API with no page using it yet.',
+    );
+  }
+  /* A declared name that IS used now, or that no rule targets any more, is a
+     stale entry: the list only ever shrinks, and this is how it shrinks. */
+  const stale = [...declared.keys()].filter((n) => used.has(n) || !targeted.has(n));
+  for (const n of stale) {
+    failures++;
+    notes.push(`STALE DECLARATION ".${n}" — ${used.has(n) ? 'now used' : 'no rule targets it any more'}. Remove it from UNUSED_BY_DESIGN.`);
+  }
+
+  notes.push(
+    `${targeted.size} classes targeted by the built CSS; ${targeted.size - excused.length - (failures - stale.length)} used, ` +
+      `${excused.length} declared unused by design, ${failures - stale.length} unused.`,
+  );
+  return result('unused rules', { checks: targeted.size + declared.size, failures, unit: 'classes targeted by built CSS', notes });
+}
+
 if (isMain(import.meta.url)) {
-  const r = utilities();
-  console.log(line(r));
-  for (const n of r.notes) console.log(`         ${n}`);
-  process.exit(passed(r) ? 0 : 1);
+  for (const r of [utilities(), unusedRules()]) {
+    console.log(line(r));
+    for (const n of r.notes) console.log(`         ${n}`);
+    if (!passed(r)) process.exitCode = 1;
+  }
 }

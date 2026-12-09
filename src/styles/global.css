@@ -1,4 +1,11 @@
 @import 'tailwindcss';
+/* The scanner reads every file in the project AS TEXT and generates a utility
+   for any word it recognises — so the repo's own documentation (WORKLOG,
+   ARCHITECTURE, README, TRAPS) and the verify harness were shipping CSS nothing
+   used: 13 rules, from prose about classes. They are not markup. Asserted by
+   the `unused rules` check. */
+@source not "../../*.md";
+@source not "../../scripts";
 @import './springs.css';
 
 /* ==========================================================================
