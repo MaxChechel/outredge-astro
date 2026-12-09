@@ -129,13 +129,21 @@ steps below.
 
 ## How to make a change
 
-1. Branch from `main` as `claude/<short-description>`.
+1. Branch from an up-to-date `main` — the branch the site is built from — as
+   `claude/<short-description>`. If that branch has no Editing mode in its
+   `AGENTS.md`, stop and say so: the site is not set up for editing yet.
 2. Make the smallest change that does what was asked.
 3. Run `npm run verify` if your environment can run it. If it cannot (no
-   Chrome, no Node), say so; CI runs it on the PR either way.
+   Chrome, a port in use), run what you can — `npx astro build` checks every
+   field against the schema, and `node scripts/verify/edit-scope.mjs
+   origin/main` checks you changed only content (name `main`'s commit if there
+   is no remote) — and say which checks ran. CI runs all of them on the PR
+   either way.
 4. Commit, push the branch, and open a PR. In the description, say what changed
-   in plain words, list the pages affected, and link the preview once the host
-   posts it.
+   in plain words, list the pages affected (as paths, e.g. `/contact`), say
+   anything you had to decide that the request did not, and link the preview
+   once the host posts it. If there is no remote to push to, stop after the
+   commit and give the PR description in your reply.
 5. Never push to `main`, never merge your own PR, and never change a check to
    make it pass. If a check fails, the content is wrong: fix the content.
 
@@ -155,9 +163,11 @@ steps below.
   in `src/schema/sections.ts` only. If a request needs a new kind of block, a
   form or a different layout, say so and describe it; do not approximate it
   with the wrong section.
-- **Fields drawn to a fixed size have caps** (`LENGTH_CAPS` in
-  `src/schema/sections.ts`, the 50–160 characters of a `description`). Keep new
-  text near the length of what it replaces; the cap is a limit, not a target.
+- **A few fields have hard length limits**: those in `LENGTH_CAPS`
+  (`src/schema/sections.ts`) and every `description` (50–160 characters). The
+  build names the field when one is exceeded. Everything else has no limit, but
+  a layout is drawn for the copy it has: keep new text near the length of what
+  it replaces.
 - **Every picture needs alt text** that describes what is actually in that
   picture. Re-read it whenever the picture changes.
 - **Do not invent claims.** Figures, prices, dates, client names, certifications
@@ -165,6 +175,13 @@ steps below.
   the site. If the request needs one you were not given, ask.
 - **When a fact changes, search all the content for it** — the same claim is
   often stated on more than one page.
+- **Requests name things as a visitor sees them** ("the Questions page", "the
+  second card"), not by file. Match them by the `label`, `title` or `heading`
+  in the entries; if two things could be meant, ask.
+- **A required field nobody gave you** (a section's `heading`, a picture's
+  alt text) is a question, not a gap to fill. If you cannot ask, write the
+  plainest neutral words, and name each one in the PR for the owners to
+  confirm.
 
 ## What not to read
 

@@ -12,9 +12,10 @@ one.)
 
 ## Steps
 
-1. **Ask for what you were not given**: the title, a one-line summary, the
-   cover picture and what is in it. Do not write claims, figures or prices
-   yourself.
+1. **Ask for what you were not given**: the title, a one-line summary and the
+   cover picture. Look at the picture yourself to write `coverAlt`. Optional
+   fields (`tags`, body text) stay empty unless you were given them; do not
+   write claims, figures or prices yourself.
 2. **Pick the `slug`**: lower case, words joined by hyphens, not used by
    another item (the build fails on a duplicate and names both files). Name the
    file after it.
@@ -25,8 +26,9 @@ one.)
    `coverAlt` describes what is actually in that picture.
 5. **`draft: true`** keeps an item off the site until it is ready; say so in
    the PR if you leave one in draft.
-6. Items appear wherever a page has an `items` section — on the template, the
-   home page. Say in the PR which pages change.
+6. Items have no page of their own: they appear as cards wherever a page has
+   an `items` section (`grep -rln "type: items" src/content/pages/`). Say in
+   the PR which pages change.
 
 ## Finish
 

@@ -63,13 +63,20 @@ const faqSection = z
   })
   .strict();
 
-/** The call-to-action band: a heading, a line and up to two buttons. */
+/**
+ * The call-to-action band that closes a page: a heading, a line and up to two
+ * buttons. (Buttons at the TOP of a page are the page's own `actions`.)
+ */
 const ctaSection = z
   .object({
     type: z.literal('cta'),
+    /** The small line above the heading. */
     eyebrow: z.string().optional(),
+    /** Required: the band's heading, drawn at h2 size. A few words. */
     heading: z.string(),
+    /** One line under the heading. */
     body: z.string().optional(),
+    /** The first is the primary button. Links to routes this build lacks are dropped. */
     /** `dark` draws the band as a dark island; `light` keeps the page's ground. */
     theme: z.enum(['light', 'dark']).default('dark'),
     actions: z.array(action).min(1).max(2),
@@ -84,7 +91,7 @@ const ctaSection = z
 const logosSection = z
   .object({
     type: z.literal('logos'),
-    /** What the row is, for a screen reader: "Clients we have worked with". */
+    /** The small caption shown above the row, saying what it is: "Clients we have worked with". */
     label: z.string(),
     logos: z.array(z.object({ name: z.string(), slug: z.string() }).strict()).min(1),
   })

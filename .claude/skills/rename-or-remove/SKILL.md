@@ -18,20 +18,23 @@ does, and names each URL.
 2. **Make the change**: edit the `slug` field, and rename the file to match;
    or delete the entry.
 3. **Add a redirect in the same PR** in `src/content/redirects.yaml`, keyed by
-   the old path (if the file holds only `{}`, replace the `{}`):
+   the old path. If the file's only rule line is `{}` (no redirects yet),
+   replace that line and keep the comments:
 
        /old-name:
          to: /new-name
          reason: Renamed, <month year>.
 
-   Point it at the nearest useful page: the renamed page, or for a removal the
-   page that replaces it. **Not the home page by default.**
+   A rename points at the new path. A removal points at the nearest useful
+   page — the one that replaces it — and **not the home page by default.** The
+   `reason` is for whoever reads the file next; date it with today's month.
 4. **Fix everything that linked to the old URL**: search `src/content/` for it
    — the menus in `site/site.md`, `actions` and section buttons, and other
    redirects whose `to` is the old path (point those straight at the new page;
    never chain one redirect into another).
-5. Removing something changes the pages that showed it and the menus; say so in
-   the PR.
+5. If a menu link's words still name the old page, ask whether they should
+   change too. Removing something changes the pages that showed it and the
+   menus; say so in the PR.
 
 ## Finish
 

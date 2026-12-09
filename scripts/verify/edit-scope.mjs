@@ -53,7 +53,7 @@ const RULES = [
 ];
 
 const base = process.argv[2];
-if (!base) {
+if (!base || base.startsWith('-')) {
   console.error('edit-scope: pass the base ref, e.g. `node scripts/verify/edit-scope.mjs origin/main`.');
   process.exit(2);
 }

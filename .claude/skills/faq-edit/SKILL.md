@@ -7,7 +7,10 @@ description: Add, edit, reorder or remove questions in a page's FAQ, or add an F
 
 An FAQ is a `faq` section in a page's `sections` list
 (`src/content/pages/<page>.md`). Its fields are `faqSection` in
-`src/schema/sections.ts`; `src/content/pages/faq.md` is a working example.
+`src/schema/sections.ts`. To find every FAQ on the site:
+`grep -rln "type: faq" src/content/pages/`. A page is named in a request by
+what a visitor sees — match it by its `label` or `heading`, not its file
+name.
 
 ## Steps
 

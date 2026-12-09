@@ -18,11 +18,11 @@
 // Exit 0 pass, 1 URLs removed, 2 the check could not run.
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const base = process.argv[2];
-if (!base) {
+if (!base || base.startsWith('-')) {
   console.error('urls: pass the base ref, e.g. `node scripts/verify/urls.mjs origin/main`.');
   process.exit(2);
 }
@@ -77,7 +77,21 @@ const sameLock =
 // Identical lockfile: the installed tree is the same, so reuse it rather than
 // spend a minute on a second `npm ci`. Different lockfile: install for real —
 // a base built with this branch's dependencies is not the base.
-if (sameLock) symlinkSync(join(ROOT, 'node_modules'), join(BASE_SRC, 'node_modules'), 'dir');
+//
+// EVERY PACKAGE IS LINKED, NOT node_modules ITSELF. Astro keeps its content
+// cache in `node_modules/.astro`, so a linked node_modules makes the two builds
+// share one cache, and a file the base loaded can come back in this branch's
+// build (TEMPLATE-NOTES C33: the file loader serves its last good load when a
+// file fails to parse). Measured with parallel builds over linked worktrees: one
+// failed on a picture that only another worktree had. The base gets a real
+// node_modules folder whose entries are links, minus `.astro`.
+if (sameLock) {
+  const modules = join(BASE_SRC, 'node_modules');
+  mkdirSync(modules);
+  for (const entry of readdirSync(join(ROOT, 'node_modules'))) {
+    if (entry !== '.astro') symlinkSync(join(ROOT, 'node_modules', entry), join(modules, entry));
+  }
+}
 else run('npm', ['ci', '--no-audit', '--no-fund'], BASE_SRC);
 run('npx', ['astro', 'build', '--outDir', BASE_OUT], BASE_SRC);
 run('npx', ['astro', 'build', '--outDir', HEAD_OUT], ROOT);
