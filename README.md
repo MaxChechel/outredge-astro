@@ -21,7 +21,7 @@ here and in every project copied from here. This file is how to run the thing.
 | **Tailwind CSS v4**, CSS-first | `@theme` in CSS, no config file. The stock scales are killed — `p-4` and `text-slate-500` do not compile |
 | **TypeScript**, strict | `astro check` runs in `npm run verify` |
 | **Content collections + MDX** | Zod `.strict()`, CMS-shaped from the first commit |
-| **Cloudflare Pages** | `_headers` and `_redirects` in repo; forms via a Pages Function |
+| **Cloudflare Pages** | `_headers` in repo, `_redirects` generated from content; forms via a Pages Function |
 | **Zero client JS by default** | measured, not assumed. Currently 1,268 B gzipped across the whole site |
 
 Dependencies are default-no: `astro`, `@astrojs/mdx` and `zod` in
@@ -63,7 +63,15 @@ real output:
 | reveal contract | every scroll-reveal group: visible with scripting off, visible under reduced motion, revealed by the head failsafe when the module throws, and arriving when scrolled to |
 | axe-core | wcag2a/aa, 21a/aa, 22aa and best-practice, at 390 and 1440, zero violations |
 | Turnstile fit | on the configured build, the live widget renders and its frame stays inside its column at every width — measured in pixels, because the frame is in a closed shadow root the DOM cannot see into. **Needs the network** |
-| build contracts | rules the compiler cannot enforce, asserted against the built HTML and source: a form with no configured endpoint ships disabled, `as` is reserved for Section, a production build emits no styleguide route, every build ships a noindexed `404.html`, `llms.txt` is well-formed and links only built, indexable pages on the canonical origin, `PAGES` covers every static page and every dynamic route family the build emits, and the reveal module runs before DOMContentLoaded on every page that reveals |
+| build contracts | rules the compiler cannot enforce, asserted against the built HTML and source: a form with no configured endpoint ships disabled, `as` is reserved for Section, a production build emits no styleguide route, every build ships a noindexed `404.html`, `llms.txt` is well-formed and links only built, indexable pages on the canonical origin, the sitemap lists every built indexable page and nothing else, every redirect is sound (target built, no duplicate, chain, loop or shadowed page), every behaviour script is imported by the block that needs it, `PAGES` covers every static page, every dynamic route family and every page added as content, and the reveal module runs before DOMContentLoaded on every page that reveals |
+
+Two more run in CI on every pull request, beside `npm run verify`, because they
+compare the PR with its base rather than with itself:
+
+| check | what it asserts |
+| --- | --- |
+| `edit-scope.mjs <base>` | a content PR touches only content: `.md`/`.yaml` under `src/content/` and pictures in the named folders under `src/assets/` — never an `.mdx`, a component or a script. Skipped by the `dev-change` label |
+| `urls.mjs <base>` | no URL the base branch published has disappeared without a redirect, comparing the two builds' sitemaps. Not skippable |
 
 **Every check reports its own executed count, and a check reporting zero fails
 the run even with zero failures.** A verification that cannot say how much it
@@ -203,9 +211,12 @@ and delete `items` once nothing references it.
 
 - **`slug` is a schema field, never the entry id.** A filename that happens to
   equal its slug makes an id lookup work today and fail silently the day a CMS
-  loader makes the id a document id. Note that Astro's `glob()` loader ALSO reads
-  a `slug` field as the entry id, and on a duplicate it keeps one entry and
-  drops the other with only a `[WARN]` in the build log.
+  loader makes the id a document id. Astro's `glob()` loader ALSO reads a `slug`
+  field as the entry id by default, and on a duplicate keeps one entry — with a
+  `[WARN]` if the two files differ, and with nothing at all if one is a copy of
+  the other. So every `glob()` here passes `generateId: idFromPath`
+  (`content.config.ts`): both files survive, and the adapter's duplicate check
+  fails the build naming them.
 
 - **Write the Zod schema as the future CMS schema** — same field names, types,
   optionality. The point is that swapping `glob()` for a Sanity loader later
@@ -227,13 +238,26 @@ whole grammar. Below Section there is no `max-w-container-*`, no `px-*`
 recreating gutters, no `py-*` recreating section rhythm, no `mx-auto` — and most
 of those do not compile, which is deliberate.
 
-Add every new page to `PAGES` in `scripts/verify/lib/cdp.mjs`. **A page that is
-not in that list is a page nothing verifies** — and the build contracts fail
-until it is (for a dynamic route, one page per shape it renders).
+**The words are content.** Every page reads its hero and its sections from its
+entry in `src/content/pages/` through `src/lib/site.ts`, and draws them with
+`PageHero` and `SectionStack`; the menus and shared labels are
+`src/content/site/site.md`. A page file says how a page is put together, never
+what it says. A page that needs a new kind of section gets a type in
+`src/schema/sections.ts` (`projectSections`), a branch in `SectionStack.astro`
+and a line in the page's allowlist — `astro check` fails until the branch
+exists.
+
+Add every new page FILE to `PAGES` in `scripts/verify/lib/cdp.mjs`. **A page
+that is not in that list is a page nothing verifies** — and the build contracts
+fail until it is (for a dynamic route, one page per shape it renders). Pages
+added as content (`slug` entries, built by `src/pages/[slug].astro`) are read
+into the list automatically, and every one is swept.
 
 A new page joins `sitemap.xml` and `llms.txt` by existing — both read one route
-list, `src/lib/routes.ts`. Its name in `llms.txt` is its label in the nav or the
-footer; a page in neither is named by its path.
+list, `src/lib/routes.ts`. Its name in `llms.txt` is its entry's `label`, else
+its label in the menus; a page in neither is named by its path. `noindex: true`
+on an entry — or a path in `SITE.noindex` — keeps it out of all three of the
+robots tag, the sitemap and llms.txt: one rule, `isNoindexedPath`.
 
 The first section on a page takes `spaceTop="nav"`. Scroll reveal is opt-in per
 Section (`reveal`), never on the first section, and its direct children are what
@@ -254,16 +278,21 @@ expensive failure a marketing site has.
   `build:styleguide` — production must not emit the styleguide).
 - `public/_headers` ships as-is unless a third-party script needs the CSP
   widened. Widen it deliberately and say why.
-- `public/_redirects` ships empty-but-commented. Fill it from the **real** list
-  of indexed URLs — export them from Search Console and the old CMS, do not
-  guess. §8's rule is that old URLs 301, never 404.
+- Redirects are content: `src/content/redirects.yaml`, written to
+  `dist/_redirects` at build by `src/pages/[redirects].ts`. It ships as `{}`.
+  Fill it from the **real** list of indexed URLs — export them from Search
+  Console and the old CMS, do not guess. §8's rule is that old URLs 301, never
+  404.
 - Secrets are environment variables. Nothing secret enters this repo.
 - After the first deploy, `curl -sI https://<origin>/no-such-page` must answer
   **404**. `src/pages/404.astro` is what makes it; without `404.html` Cloudflare
   Pages answers every unknown URL with the home page and a 200. The build checks
   the file exists; only the deployed host can show the status.
-- **GitHub (human setup):** Actions enabled, and branch protection on `main`
-  requiring the `verify` job from `.github/workflows/verify.yml`.
+- **GitHub (human setup):** Actions enabled; a `dev-change` label created
+  **before the first pull request** (a PR opened before the label exists runs
+  the content-only path and fails on any code change; adding the label later
+  re-runs it); and branch protection on `main` requiring all three jobs from
+  `.github/workflows/verify.yml` — `scope`, `urls` and `verify`.
 
 ### 10. Verify, then hand over
 
@@ -280,25 +309,39 @@ and on the page it reads as a CSS hairline. No check catches it: a detector
 would be a heuristic over photographs, and false positives are certain. This is
 a person's job.
 
+**Then switch the project to Editing mode.** In `AGENTS.md`, change the line
+`**Default mode: Build.**` to `**Default mode: Editing.**` — the one change.
+From then on an agent working for the client's team follows Editing mode and
+its skills (`.claude/skills/`): content through pull requests, nothing else,
+enforced by the `scope` job. Developers name Build mode explicitly. Before
+handing over, check that the `dev-change` label exists and that branch
+protection requires `scope`, `urls` and `verify`.
+
 ---
 
 ## Repo map
 
 ```
 ARCHITECTURE.md          the rules. Law.
-AGENTS.md                the agent operating contract (CLAUDE.md symlinks to it)
+AGENTS.md                the agent operating contract, Build mode then Editing
+                         mode (CLAUDE.md symlinks to it)
+.claude/skills/          the Editing-mode skills: update-copy, faq-edit,
+                         new-item, swap-image, new-page, rename-or-remove
 src/consts.ts            site identity — the first file a new project edits
 WORKLOG.md               append-only: decisions, reasoning, bugs with root cause
 TRAPS.md                 traps with no code to sit beside, and where every
                          other one lives
 .nvmrc                   the Node major (24); CI reads it
-.github/workflows/       verify.yml — `npm run verify` on a clean checkout
+.github/workflows/       verify.yml — scope, urls, and `npm run verify` on a
+                         clean checkout
 src/styles/global.css    the single source of truth for every token.
                          In this repo it is also documentation — every layer
                          opens with its rule and the trap that rule avoids.
 src/styles/springs.css   GENERATED by scripts/springs/. Do not hand-edit.
 src/components/
   Section.astro          the page grammar. The only page-level parent.
+  PageHero.astro         a page's opening Section, from its content entry
+  SectionStack.astro     a page's sections, in the order its entry lists them
   RevealScript.astro     loads the reveal module; Section renders it only when
                          a section sets `reveal`
   atoms/                 Button, TextLink, FormField (text · textarea · select ·
@@ -309,9 +352,18 @@ src/components/
   shells/                BaseLayout, Nav, Footer
 src/scripts/             one vanilla module per behaviour, loaded once per page
 src/lib/                 urls, media, routes (the one page list the sitemap
-                         and llms.txt read), and the collection adapters
+                         and llms.txt read), and the collection adapters:
+                         items.ts, site.ts (pages, menus, the noindex rule)
 src/content.config.ts    collections. CMS-shaped from the first commit.
+src/schema/sections.ts   the section types a page is built from: base + project
+src/content/
+  pages/                 every page's words: built-in routes and new pages
+  site/site.md           shared labels and the menus
+  items/                 the items collection (.md editable, .mdx developer-owned)
+  redirects.yaml         old URLs → new. `{}` when there are none
 src/pages/
+  [slug].astro           every page added as content
+  [redirects].ts         writes dist/_redirects from redirects.yaml
   404.astro              what makes an unknown URL answer 404 on Pages. Keep it.
   sitemap.xml.ts,        generated from consts and src/lib/routes.ts —
   llms.txt.ts,           never written out
@@ -320,9 +372,9 @@ src/pages/
                          emitted by no production build
 functions/api/           Cloudflare Pages Functions
 public/_headers          security + cache policy
-public/_redirects        old URLs. Ships commented; fill from the real list.
 scripts/verify/          the §9 harness. Part of the repo, never a scratch
-                         script in /tmp — that rule is paid for.
+                         script in /tmp — that rule is paid for. edit-scope.mjs
+                         and urls.mjs are the CI-only PR checks.
 scripts/springs/         generates the linear() spring easings
 scripts/*.py             font subsetting, poster grabbing, video staging
 ```

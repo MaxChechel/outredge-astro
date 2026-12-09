@@ -1,7 +1,29 @@
 # Agent operating contract
 
-For any agent working in this repo or in a project copied from it. It points at
-the rules; it does not restate them.
+For any agent working in this repo or in a project copied from it. Build mode
+points at the rules and does not restate them. Editing mode HOLDS its rules,
+here, because an agent in Editing mode is told not to read the spec.
+
+## Which mode you are in
+
+**Default mode: Build.**
+
+There are two modes, and the line above says which one applies when nobody
+says otherwise.
+
+- **Build mode** is for the developers who build and change the system:
+  components, styles, scripts, the harness, the spec. Everything from "The spec
+  is law" to "Scope" below.
+- **Editing mode** is for whoever edits a finished site's content — the
+  client's team, or their own Claude. It is the last section of this file, and
+  an agent in it follows that section and nothing else here.
+
+This template defaults to Build mode, because whoever is working in it is
+building. A project handed to a client switches its default to Editing mode
+(README, handoff checklist): that one line changes, and nothing else. In either
+default, the human can name the other mode explicitly, and that wins.
+
+# Build mode (developers)
 
 ## The spec is law
 
@@ -67,3 +89,86 @@ from an instruction are recorded as deviations, not quietly absorbed.
   census with a reason and a budget before it ships.
 - Build what the work requires. Do not invent components, tokens or abstractions
   ahead of a demonstrated need (§4.2, §4.5).
+
+# Editing mode
+
+The site is edited through pull requests. You never publish anything: a person
+reviews the preview and merges.
+
+## What you may change
+
+- `src/content/pages/*.md` — the words on every page. The built-in pages each
+  have a `route` (`home`, `contact`, `404`); a page you add has a `slug` instead.
+  A page is a hero (its own fields) and a list of `sections`, each one of the
+  types in `src/schema/sections.ts`.
+- `src/content/site/site.md` — the words every page shares and the menus
+  (`nav`, `footer`).
+- `src/content/items/*.md` — the items shown as cards. `.mdx` items are
+  developer-owned: do not touch them.
+- `src/content/redirects.yaml` — old URLs and where they go now.
+- New or replaced pictures in `src/assets/items/`, `src/assets/clients/` and
+  `src/assets/pages/`, referenced from content.
+
+Every field is checked by the schema in `src/content.config.ts` (and the section
+types in `src/schema/sections.ts`). Read the comment above a field before you
+write it: it says what the field is for, where it appears and what it must be.
+
+Everything else is a developer change: components, styles, scripts, pages under
+`src/pages/`, `src/data/`, `src/lib/`, `src/schema/`, config, `package.json`,
+`.github/`, the verify harness, and any `.mdx` file. If a request needs one of
+those, do not attempt it: say plainly that it needs a developer and what would
+have to change. CI enforces this (`scripts/verify/edit-scope.mjs`), so a PR that
+drifts fails anyway.
+
+## Skills
+
+There is a skill for each kind of edit, in `.claude/skills/`: **update-copy**,
+**faq-edit**, **new-item**, **swap-image**, **new-page** and
+**rename-or-remove**. Use the one that fits the request; each ends with the
+steps below.
+
+## How to make a change
+
+1. Branch from `main` as `claude/<short-description>`.
+2. Make the smallest change that does what was asked.
+3. Run `npm run verify` if your environment can run it. If it cannot (no
+   Chrome, no Node), say so; CI runs it on the PR either way.
+4. Commit, push the branch, and open a PR. In the description, say what changed
+   in plain words, list the pages affected, and link the preview once the host
+   posts it.
+5. Never push to `main`, never merge your own PR, and never change a check to
+   make it pass. If a check fails, the content is wrong: fix the content.
+
+## Content rules
+
+- **The content files are the source of truth** for every word on the site.
+- **The schema is strict on purpose.** An unknown or misspelled key fails the
+  build. Do not add keys; if something has no field, it needs a developer.
+- **A `slug` is a URL.** Never change a live one without being asked. Any
+  changed or removed slug gets a redirect in the same PR
+  (`src/content/redirects.yaml`, the rename-or-remove skill); CI fails a PR that
+  removes a URL without one.
+- **You may add pages and edit the menus.** A new page is an entry in
+  `src/content/pages/` built from the existing section types (the new-page
+  skill). It is not in a menu until you add it to `site.md`.
+- **A missing section type is a developer change.** Compose pages from the types
+  in `src/schema/sections.ts` only. If a request needs a new kind of block, a
+  form or a different layout, say so and describe it; do not approximate it
+  with the wrong section.
+- **Fields drawn to a fixed size have caps** (`LENGTH_CAPS` in
+  `src/schema/sections.ts`, the 50–160 characters of a `description`). Keep new
+  text near the length of what it replaces; the cap is a limit, not a target.
+- **Every picture needs alt text** that describes what is actually in that
+  picture. Re-read it whenever the picture changes.
+- **Do not invent claims.** Figures, prices, dates, client names, certifications
+  and anything else a reader could hold the site to come from the people who own
+  the site. If the request needs one you were not given, ask.
+- **When a fact changes, search all the content for it** — the same claim is
+  often stated on more than one page.
+
+## What not to read
+
+Skip `WORKLOG.md`, `TRAPS.md`, `ARCHITECTURE.md` and `AUDIT.md` for content
+edits. They are the build history and the system's rules for developers; they
+are long, and they do not change how content is written. The schema files and
+the existing entries are all you need.
