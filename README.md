@@ -73,6 +73,13 @@ compare the PR with its base rather than with itself:
 | `edit-scope.mjs <base>` | a content PR touches only content: `.md`/`.yaml` under `src/content/` and pictures in the named folders under `src/assets/` — never an `.mdx`, a component or a script. Skipped by the `dev-change` label |
 | `urls.mjs <base>` | no URL the base branch published has disappeared without a redirect, comparing the two builds' sitemaps. Not skippable |
 
+One more compares two builds, and is run by hand rather than by CI, because a
+difference it reports is not automatically wrong:
+
+| tool | what it reports |
+| --- | --- |
+| `npm run distdiff -- <ref>` | every way the working tree's build differs from `<ref>`'s: files outside `_astro/` byte for byte, `_astro/` assets by content (a renamed chunk with the same bytes is not a difference; a changed rule behind an unchanged name is), and each differing page as a tag-per-line diff. Exit 0 identical, 1 different. Run it on every refactor, dependency bump and template upgrade: a change meant to alter nothing must come back identical, and every difference a change does make is either a bug or a decision you record |
+
 **Every check reports its own executed count, and a check reporting zero fails
 the run even with zero failures.** A verification that cannot say how much it
 verified has not verified anything — this system has shipped a green result from
@@ -374,7 +381,8 @@ functions/api/           Cloudflare Pages Functions
 public/_headers          security + cache policy
 scripts/verify/          the §9 harness. Part of the repo, never a scratch
                          script in /tmp — that rule is paid for. edit-scope.mjs
-                         and urls.mjs are the CI-only PR checks.
+                         and urls.mjs are the CI-only PR checks; distdiff.mjs
+                         compares two builds by hand.
 scripts/springs/         generates the linear() spring easings
 scripts/*.py             font subsetting, poster grabbing, video staging
 ```
