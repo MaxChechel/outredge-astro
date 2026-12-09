@@ -54,6 +54,10 @@ try {
   // code. tsconfig's `exclude` lists node_modules explicitly; without it,
   // `exclude` REPLACES TypeScript's defaults, every dependency gets type-checked,
   // and this times out and "passes" on partial output.
+  //
+  // All three counts are parsed, never the tail: `astro check | tail -3` prints
+  // the warnings line, the hints line and `Result`, and the error count and the
+  // errors themselves sit above them — a run with one error looks clean.
   process.stdout.write(dim('  astro check…\r'));
   const check = await run('npx', ['astro', 'check']);
   const counts = /(\d+) errors?[\s\S]*?(\d+) warnings?[\s\S]*?(\d+) hints?/.exec(

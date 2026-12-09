@@ -131,6 +131,10 @@ const PROBE = `(() => {
     beforeH1,
     skips,
     images: imgs.length,
+    /* Zero is zero at any device pixel ratio. NOT a width: under an emulated
+       deviceScaleFactor of 2, Chrome reports an 880px file as naturalWidth 440.
+       Any audit of WHICH srcset candidate was picked reads currentSrc, mapped
+       back through the element's own srcset — it names a file. */
     broken: imgs.filter((i) => i.complete && i.naturalWidth === 0).length,
     noDimensions: imgs.filter((i) => !i.getAttribute('width') || !i.getAttribute('height')).length,
     noAlt: imgs.filter((i) => i.getAttribute('alt') === null).length,

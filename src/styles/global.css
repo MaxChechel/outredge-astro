@@ -33,6 +33,16 @@
    This is the single most expensive mistake available in this codebase,
    because it fails silently and looks like a CSS bug.
 
+   -------------------------------------------------------------------------
+   THE TRAP BEHIND EVERY RULE THAT "ISN'T WINNING": utilities beat
+   @layer components. Tailwind's utilities layer comes after the components
+   layer, so `text-primary` or `w-full` in the markup overrides any rule here
+   that sets the same property, whatever its specificity. The first project
+   built on this system lost three rules to it: an arrow that stayed ink-on-ink
+   when its circle filled, twice, and a cropped logo rendered squashed. Two
+   escapes: take the utility out of the markup and let the component rule own
+   the resting state, or express the rule in a property no utility sets (a crop
+   as `min-width`, which outranks `width` anyway).
    ========================================================================== */
 
 /* ==========================================================================
@@ -769,6 +779,11 @@
    These classes are the ONLY way to apply type in this system. There is no bare
    `text-<size>` utility to fall back to — the scale is not in @theme (§1b) —
    so an element either wears a named style or inherits one.
+
+   AND NO VARIANTS: `md:text-h5` does not exist, because a class in
+   @layer components gets none. Deliberate — type does not jump at a
+   breakpoint; every step is fluid instead. When a label will not fit at a
+   narrow width, the answer is hyphenation or a layout change, not a type step.
 
    Visual size is fully decoupled from heading level. `.text-h2` is a SIZE
    decision; <h2> is an OUTLINE decision; a component takes the level as a prop

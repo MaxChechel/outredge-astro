@@ -24,6 +24,12 @@
  * See RevealScript.astro; asserted by the contract `reveal runs before
  * DOMContentLoaded`.
  *
+ * THE GROUP IS WATCHED, AND THE GROUP IS ITS CONTENT. Put `reveal` on the
+ * Section whose inner element holds the content directly, never on a mostly
+ * empty band: watching a tall container fires before its words are on screen.
+ * And no timer anywhere — a "reveal everything after 3s" failsafe once quietly
+ * disabled the feature for every group below the fold.
+ *
  * ONCE, THEN FORGOTTEN. A revealed group is unobserved immediately: the
  * animation is an entrance, not a state.
  *
