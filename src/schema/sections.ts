@@ -52,6 +52,16 @@ export const action = z
   })
   .strict();
 
+/**
+ * How a section's band is coloured. Leave it out and the band follows the page
+ * (light). `dark` draws the whole band dark, text and buttons included; use it
+ * to set one section apart, not on every other one. The CTA has its own
+ * `theme`, which colours the panel inside the band instead.
+ */
+const band = {
+  theme: z.enum(['light', 'dark']).optional(),
+};
+
 /** The heading a section opens with. */
 const header = {
   /** The small line above the heading. */
@@ -74,6 +84,7 @@ const picture = (image: ImageFn) =>
 const itemsSection = z
   .object({
     type: z.literal('items'),
+    ...band,
     ...header,
   })
   .strict();
@@ -82,6 +93,7 @@ const itemsSection = z
 const faqSection = z
   .object({
     type: z.literal('faq'),
+    ...band,
     ...header,
     items: z
       .array(z.object({ question: z.string(), answer: z.array(z.string()).min(1) }).strict())
@@ -117,6 +129,7 @@ const ctaSection = z
 const logosSection = z
   .object({
     type: z.literal('logos'),
+    ...band,
     /** The small caption shown above the row, saying what it is: "Clients we have worked with". */
     label: z.string(),
     logos: z.array(z.object({ name: z.string(), slug: z.string() }).strict()).min(1),
@@ -138,6 +151,7 @@ const logosSection = z
 const proseSection = z
   .object({
     type: z.literal('prose'),
+    ...band,
     ...header,
     heading: z.string().optional(),
   })
@@ -152,6 +166,7 @@ const splitSection = (image: ImageFn) =>
   z
     .object({
       type: z.literal('split'),
+      ...band,
       ...header,
       /** The paragraphs beside the picture, one string each. */
       body: z.array(z.string()).min(1),
@@ -169,6 +184,7 @@ const splitSection = (image: ImageFn) =>
 const featuresSection = z
   .object({
     type: z.literal('features'),
+    ...band,
     ...header,
     features: z.array(z.object({ title: z.string(), body: z.string() }).strict()).min(1),
   })
@@ -182,6 +198,7 @@ const cardsSection = (image: ImageFn) =>
   z
     .object({
       type: z.literal('cards'),
+      ...band,
       ...header,
       cards: z
         .array(
@@ -208,6 +225,7 @@ const statsSection = (caps: typeof LENGTH_CAPS) =>
   z
     .object({
       type: z.literal('stats'),
+      ...band,
       ...header,
       heading: z.string().optional(),
       stats: z
@@ -237,6 +255,7 @@ const quoteSection = (caps: typeof LENGTH_CAPS) =>
   z
     .object({
       type: z.literal('quote'),
+      ...band,
       quote: z
         .string()
         .max(caps.quote, `the layout is drawn for at most ${caps.quote} characters (LENGTH_CAPS in src/schema/sections.ts).`),

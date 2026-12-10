@@ -26,9 +26,10 @@ sections:
       src: ../../assets/items/item-one.webp
       alt: Placeholder picture — concentric arcs on a darker grey ground
   - type: features
+    theme: dark
     eyebrow: features
     heading: What every page gets
-    lede: Short points in a grid, each a title and a sentence. No boxes; a rule across the top of each.
+    lede: Short points in a grid, each a title and a sentence. No boxes; a rule across the top of each. This band also sets theme dark, which any section but the closing call to action can.
     features:
       - title: A strict schema
         body: A missing field, a misspelled key or a description of the wrong length fails the build and names it.

@@ -50,7 +50,8 @@ export interface ActionView extends LinkView {
   variant: 'primary' | 'secondary';
 }
 
-export type SectionView =
+/** Every section but the CTA can set its band's theme (src/schema/sections.ts, `band`). */
+export type SectionView = (
   | { type: 'items'; eyebrow?: string; heading: string; lede?: string; items: ItemView[] }
   | { type: 'faq'; eyebrow?: string; heading: string; lede?: string; items: { question: string; answer: string[] }[] }
   | {
@@ -82,7 +83,8 @@ export type SectionView =
       cards: { title: string; body: string; image?: PictureView; link?: LinkView }[];
     }
   | { type: 'stats'; eyebrow?: string; heading?: string; lede?: string; stats: { value: string; label: string }[] }
-  | { type: 'quote'; quote: string; attribution: string; source?: string };
+  | { type: 'quote'; quote: string; attribution: string; source?: string }
+) & { theme?: 'light' | 'dark' };
 
 export interface PageView {
   path: string;

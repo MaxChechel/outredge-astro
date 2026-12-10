@@ -49,7 +49,7 @@ const unhandled = (s: never): never => {
     switch (s.type) {
       case 'items':
         return (
-          <Section space="lg" class="bg-subtle" innerClass="gap-lg flex flex-col" reveal>
+          <Section theme={s.theme} space="lg" class="bg-subtle" innerClass="gap-lg flex flex-col" reveal>
             <SectionHeader eyebrow={s.eyebrow} heading={s.heading} lede={s.lede} split />
             <div class="gap-md grid sm:grid-cols-2 lg:grid-cols-3">
               {s.items.map((item) => (
@@ -60,7 +60,7 @@ const unhandled = (s: never): never => {
         );
       case 'faq':
         return (
-          <Section space="lg" innerClass="gap-lg flex flex-col" reveal>
+          <Section theme={s.theme} space="lg" innerClass="gap-lg flex flex-col" reveal>
             <SectionHeader eyebrow={s.eyebrow} heading={s.heading} lede={s.lede} split />
             <Faq items={s.items} />
           </Section>
@@ -79,7 +79,7 @@ const unhandled = (s: never): never => {
         );
       case 'logos':
         return (
-          <Section space="md" reveal>
+          <Section theme={s.theme} space="md" reveal>
             <LogoStrip label={s.label} logos={s.logos} />
           </Section>
         );
@@ -88,14 +88,14 @@ const unhandled = (s: never): never => {
          nothing reaches it that the adapter did not list. */
       case 'prose':
         return (
-          <Section space="lg" innerClass="gap-lg flex flex-col" reveal>
+          <Section theme={s.theme} space="lg" innerClass="gap-lg flex flex-col" reveal>
             <SectionHeader eyebrow={s.eyebrow} heading={s.heading ?? ''} lede={s.lede} measure />
             <div class="prose" set:html={s.html} />
           </Section>
         );
       case 'split':
         return (
-          <Section space="lg" innerClass="gap-lg grid md:grid-cols-12 md:items-center" reveal>
+          <Section theme={s.theme} space="lg" innerClass="gap-lg grid md:grid-cols-12 md:items-center" reveal>
             <Split
               eyebrow={s.eyebrow}
               heading={s.heading}
@@ -109,28 +109,28 @@ const unhandled = (s: never): never => {
         );
       case 'features':
         return (
-          <Section space="lg" innerClass="gap-lg flex flex-col" reveal>
+          <Section theme={s.theme} space="lg" innerClass="gap-lg flex flex-col" reveal>
             <SectionHeader eyebrow={s.eyebrow} heading={s.heading} lede={s.lede} split />
             <FeatureGrid features={s.features} />
           </Section>
         );
       case 'cards':
         return (
-          <Section space="lg" class="bg-subtle" innerClass="gap-lg flex flex-col" reveal>
+          <Section theme={s.theme} space="lg" class="bg-subtle" innerClass="gap-lg flex flex-col" reveal>
             <SectionHeader eyebrow={s.eyebrow} heading={s.heading} lede={s.lede} split />
             <CardGrid cards={s.cards} />
           </Section>
         );
       case 'stats':
         return (
-          <Section space="lg" innerClass="gap-lg flex flex-col" reveal>
+          <Section theme={s.theme} space="lg" innerClass="gap-lg flex flex-col" reveal>
             <SectionHeader eyebrow={s.eyebrow} heading={s.heading ?? ''} lede={s.lede} split />
             <Stats stats={s.stats} />
           </Section>
         );
       case 'quote':
         return (
-          <Section space="lg" width="narrow" reveal>
+          <Section theme={s.theme} space="lg" width="narrow" reveal>
             <Quote quote={s.quote} attribution={s.attribution} source={s.source} />
           </Section>
         );
