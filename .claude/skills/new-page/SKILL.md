@@ -31,6 +31,9 @@ working example to copy the shape of.
      A button at the END of the page is a `cta` section, which needs its own
      `heading`: if the request gave none, that is a question for the owners
      (AGENTS.md, content rules).
+   - **An action is a button unless it says `style: link`**, which draws it
+     as a text link beside the buttons. Use that for the lighter second
+     option ("Or write to us"). The first button written is the main one.
    - **Long-form text is the page's body**: Markdown written below the front
      matter, shown where a `prose` section stands. A page has one body, so at
      most one `prose` section. Plain Markdown only — no pictures, no HTML.

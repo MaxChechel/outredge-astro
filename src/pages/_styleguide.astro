@@ -950,8 +950,10 @@ const INDEX = [
           heading="Themed by attribute"
           body="Same tokens, remapped. The page decides where this sits by wrapping it in a Section, like everything else."
           headingLevel="h3"
-          primary={{ label: 'Primary action', href: '#blocks' }}
-          secondary={{ label: 'Secondary', href: '#blocks' }}
+          actions={[
+            { label: 'Primary action', href: '#blocks', external: false, style: 'button', variant: 'primary' },
+            { label: 'Or a text link', href: '#blocks', external: false, style: 'link', variant: 'secondary' },
+          ]}
         />
       </div>
     </div>

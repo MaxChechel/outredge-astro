@@ -1,6 +1,6 @@
 ---
 import SectionHeader from './SectionHeader.astro';
-import Button from '../atoms/Button.astro';
+import Actions from './Actions.astro';
 import type { ActionView, PictureView } from '../../lib/site';
 
 /**
@@ -33,17 +33,7 @@ const { eyebrow, heading, lede, body, actions, image, imageSide, headingLevel = 
 <div class="gap-md flex flex-col md:col-span-6">
   <SectionHeader eyebrow={eyebrow} heading={heading} lede={lede} headingLevel={headingLevel} />
   {body.map((p) => <p class="text-body text-secondary measure">{p}</p>)}
-  {
-    actions.length > 0 && (
-      <div class="gap-sm pt-xs flex flex-wrap">
-        {actions.map((a) => (
-          <Button href={a.href} variant={a.variant} external={a.external}>
-            {a.label}
-          </Button>
-        ))}
-      </div>
-    )
-  }
+  <Actions actions={actions} class="pt-xs" />
 </div>
 <img
   src={image.src}

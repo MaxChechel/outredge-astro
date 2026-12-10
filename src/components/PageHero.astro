@@ -12,7 +12,7 @@
  */
 import Section, { type SectionWidth } from './Section.astro';
 import SectionHeader from './blocks/SectionHeader.astro';
-import Button from './atoms/Button.astro';
+import Actions from './blocks/Actions.astro';
 import type { PageView } from '../lib/site';
 
 interface Props {
@@ -36,21 +36,6 @@ const { page, width, split = false } = Astro.props as Props;
       lede={page.lede}
       split={split}
     />
-    {
-      page.actions.length > 0 && (
-        <div class="gap-sm flex flex-wrap">
-          {page.actions.map((action) => (
-            <Button
-              href={action.href}
-              variant={action.variant}
-              icon={action.variant === 'primary' ? 'arrow' : undefined}
-              external={action.external}
-            >
-              {action.label}
-            </Button>
-          ))}
-        </div>
-      )
-    }
+    <Actions actions={page.actions} arrow />
   </div>
 </Section>

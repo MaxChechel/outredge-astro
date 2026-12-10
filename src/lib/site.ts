@@ -41,8 +41,12 @@ export interface PictureView {
   alt: string;
 }
 
-/** A button: `primary` for the first one written, `secondary` after it. */
+/**
+ * An action: a button, or a text link (`style`). A button is `primary` when it
+ * is the first action written, `secondary` after it.
+ */
 export interface ActionView extends LinkView {
+  style: 'button' | 'link';
   variant: 'primary' | 'secondary';
 }
 
@@ -55,8 +59,7 @@ export type SectionView =
       heading: string;
       body?: string;
       theme: 'light' | 'dark';
-      primary?: LinkView;
-      secondary?: LinkView;
+      actions: ActionView[];
     }
   | { type: 'logos'; label: string; logos: { name: string; slug: string }[] }
   | { type: 'prose'; eyebrow?: string; heading?: string; lede?: string; html: string }
@@ -121,16 +124,21 @@ async function pageEntries(): Promise<PageEntry[]> {
 }
 
 /**
- * Buttons as written, minus any to a route this build does not emit (the
- * styleguide outside dev and styleguide builds). The variant follows the
- * position AS WRITTEN, so dropping the first button does not promote the
- * second: what an editor wrote as the quiet option stays quiet.
+ * Actions as written, minus any to a route this build does not emit (the
+ * styleguide outside dev and styleguide builds). The primary button is the
+ * first BUTTON as written, so dropping it does not promote the next one: what
+ * an editor wrote as the quiet option stays quiet. A text link has no variant
+ * to speak of; it carries `secondary` and the renderer ignores it.
  */
 const toLink = (a: { label: string; href: string }): LinkView => ({ ...a, external: /^https?:\/\//.test(a.href) });
-const toActions = (actions: readonly { label: string; href: string }[]): ActionView[] =>
-  actions.flatMap((a, i) =>
-    routed(a) ? [{ ...toLink(a), variant: i === 0 ? ('primary' as const) : ('secondary' as const) }] : [],
+const toActions = (actions: readonly { label: string; href: string; style: 'button' | 'link' }[]): ActionView[] => {
+  const firstButton = actions.findIndex((a) => a.style === 'button');
+  return actions.flatMap((a, i) =>
+    routed(a)
+      ? [{ ...toLink(a), style: a.style, variant: i === firstButton ? ('primary' as const) : ('secondary' as const) }]
+      : [],
   );
+};
 
 /**
  * A picture's candidates, clamped to the source's REAL width: Astro will not
@@ -208,8 +216,7 @@ async function toSection(s: SectionInput, entry: PageEntry): Promise<SectionView
     case 'faq':
       return s;
     case 'cta': {
-      const [primary, secondary] = s.actions.filter(routed).map(toLink);
-      return { type: 'cta', eyebrow: s.eyebrow, heading: s.heading, body: s.body, theme: s.theme, primary, secondary };
+      return { type: 'cta', eyebrow: s.eyebrow, heading: s.heading, body: s.body, theme: s.theme, actions: toActions(s.actions) };
     }
     case 'logos':
       return s;

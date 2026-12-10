@@ -19,6 +19,9 @@ sections:
     actions:
       - label: Read the questions
         href: /faq
+      - label: Or write to us
+        href: /contact
+        style: link
     image:
       src: ../../assets/items/item-one.webp
       alt: Placeholder picture — concentric arcs on a darker grey ground

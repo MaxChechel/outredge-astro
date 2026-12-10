@@ -163,7 +163,7 @@ const pageSchema = ({ image }: SchemaContext) =>
       heading: z.string(),
       /** The paragraph beside or under the H1. */
       lede: z.string().optional(),
-      /** Buttons under the heading, in order: the first is the primary one. At most two. */
+      /** Actions under the heading, in order: the first button is the primary one. At most two. */
       actions: z.array(action).max(2).default([]),
       /**
        * The picture shown when the page is shared. Cropped to 1200 × 630, so it

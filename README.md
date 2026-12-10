@@ -362,7 +362,8 @@ src/components/
   atoms/                 Button, TextLink, FormField (text · textarea · select ·
                          checkbox · radio), Logo, ClientLogo, VisuallyHidden,
                          JsonLd
-  blocks/                SectionHeader, Faq, CtaBanner, LogoStrip, ItemCard
+  blocks/                SectionHeader, Actions, Faq, CtaBanner, LogoStrip,
+                         ItemCard, Split, FeatureGrid, CardGrid, Stats, Quote
   mdx/                   Figure, Clip, Lede — content vocabulary, MDX only
   shells/                BaseLayout, Nav, Footer
 src/scripts/             one vanilla module per behaviour, loaded once per page

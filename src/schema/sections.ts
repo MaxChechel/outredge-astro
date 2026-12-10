@@ -30,14 +30,25 @@ type ImageFn = () => z.ZodType<ImageMetadata>;
  */
 
 /**
- * A link a section shows as a button: a label and where it goes. A path on this
- * site starts with "/"; every one is checked against the build (contract
- * `internal links resolve`).
+ * A link: its words and where it goes. A path on this site starts with "/";
+ * every one is checked against the build (contract `internal links resolve`).
+ */
+const linkFields = {
+  label: z.string(),
+  href: z.string().regex(/^(\/|https?:\/\/|mailto:)/, 'href: start with "/" for a page on this site, or a full https:// URL.'),
+};
+export const link = z.object(linkFields).strict();
+
+/**
+ * One of a section's actions: a link drawn as a button (the default) or as a
+ * text link. The first BUTTON written is the primary one; later buttons are
+ * quieter. `style: link` suits the second, lighter option ("Read the guide").
  */
 export const action = z
   .object({
-    label: z.string(),
-    href: z.string().regex(/^(\/|https?:\/\/|mailto:)/, 'href: start with "/" for a page on this site, or a full https:// URL.'),
+    ...linkFields,
+    /** `button` (the default) or `link`, a text link beside the buttons. */
+    style: z.enum(['button', 'link']).default('button'),
   })
   .strict();
 
@@ -91,9 +102,9 @@ const ctaSection = z
     heading: z.string(),
     /** One line under the heading. */
     body: z.string().optional(),
-    /** The first is the primary button. Links to routes this build lacks are dropped. */
     /** `dark` draws the band as a dark island; `light` keeps the page's ground. */
     theme: z.enum(['light', 'dark']).default('dark'),
+    /** The first button is the primary one. Links to routes this build lacks are dropped. */
     actions: z.array(action).min(1).max(2),
   })
   .strict();
@@ -144,7 +155,7 @@ const splitSection = (image: ImageFn) =>
       ...header,
       /** The paragraphs beside the picture, one string each. */
       body: z.array(z.string()).min(1),
-      /** Up to two buttons under the text. The first is the primary one. */
+      /** Up to two actions under the text. The first button is the primary one. */
       actions: z.array(action).max(2).default([]),
       image: picture(image),
       imageSide: z.enum(['start', 'end']).default('end'),
@@ -180,7 +191,7 @@ const cardsSection = (image: ImageFn) =>
               body: z.string(),
               image: picture(image).optional(),
               /** A link at the foot of the card: its words and where it goes. */
-              link: action.optional(),
+              link: link.optional(),
             })
             .strict(),
         )

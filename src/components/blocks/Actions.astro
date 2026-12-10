@@ -1,0 +1,45 @@
+---
+import Button from '../atoms/Button.astro';
+import TextLink from '../atoms/TextLink.astro';
+import type { ActionView } from '../../lib/site';
+
+/**
+ * A section's actions, in the order written: buttons, or a text link beside
+ * them (`style: link`). One block because three places draw the same row —
+ * the page hero, Split and CtaBanner (§4.2: three uses, one meaning).
+ *
+ * Renders nothing for an empty list, so a caller never draws an empty row.
+ * `arrow` puts the arrow icon on the primary button (the hero's convention).
+ */
+interface Props {
+  actions: readonly ActionView[];
+  align?: 'start' | 'center';
+  arrow?: boolean;
+  class?: string;
+}
+
+const { actions, align = 'start', arrow = false, class: className } = Astro.props as Props;
+---
+
+{
+  actions.length > 0 && (
+    <div class:list={['gap-sm flex flex-wrap items-center', align === 'center' && 'justify-center', className]}>
+      {actions.map((a) =>
+        a.style === 'link' ? (
+          <TextLink href={a.href} external={a.external}>
+            {a.label}
+          </TextLink>
+        ) : (
+          <Button
+            href={a.href}
+            variant={a.variant}
+            icon={arrow && a.variant === 'primary' ? 'arrow' : undefined}
+            external={a.external}
+          >
+            {a.label}
+          </Button>
+        ),
+      )}
+    </div>
+  )
+}
