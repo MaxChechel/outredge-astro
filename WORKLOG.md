@@ -1327,3 +1327,15 @@ to alter nothing is proven with `distdiff`. The diff is held for the gate
     agent does it, per the ruling above.
 34. Apply the spec diff (§4.2, §10, §13) as drafted?
 35. Push `phase-3-proposals` and open a fourth PR stacked on #3?
+
+## 2026-12-10 — Template: CentiPack backport, rulings on the F12/F13 build
+
+- **34 — spec diff applied** as drafted: §4.2 lists Split, FeatureGrid,
+  CardGrid, Stats and Quote; §10 says a change meant to alter nothing is
+  proven with `npm run distdiff`; §13 names the base section set, the absent
+  hero type and the closed prose vocabulary.
+- **35 — `phase-3-proposals` pushed, and a fourth PR opened** onto
+  `phase-3-agent-editing` (#3), in the human's browser. It changes developer
+  files, so it carries the `dev-change` label.
+- **33 — still waiting:** #1, #2 and #3 are open, and `scope`/`urls` become
+  required on `main` only once #3 has merged.

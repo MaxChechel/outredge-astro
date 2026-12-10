@@ -379,7 +379,11 @@ Composed pieces, still context-free:
 `SectionHeader` (eyebrow + heading + lede — the editorial slot, rendered at
 `--text-large`; heading level as prop),
 `Faq`/accordion (native `<details>` first), `CtaBanner`, `LogoStrip` (label + row
-of `ClientLogo` marks).
+of `ClientLogo` marks), `Split` (words beside a picture; the words first in the
+document whichever side the picture is drawn), `FeatureGrid` (titled points
+separated by a rule, not boxed), `CardGrid` (cards written on the page — an
+instantiation of the card pattern below), `Stats` (a description list of
+figures) and `Quote` (`figure` + `blockquote` + `figcaption`).
 
 **Card is a pattern, not a component.** There is no generic `Card` shell and no
 card *family* in the base kit. The recipe is:
@@ -860,6 +864,10 @@ check means being able to show what it ran.
   assets lift; markup, classes, JS never do.
 - Fidelity rule: render identical to source **except** documented a11y fixes.
   Redesign is a separate engagement.
+- **A change meant to alter nothing proves it.** A refactor, a dependency bump
+  or a template upgrade runs `npm run distdiff -- <ref>` (two builds, every
+  file compared by content, each differing page as a diff) and comes back
+  identical; every difference a change does make is fixed or recorded.
 - AI never touches DNS, dashboards, accounts, signups — named human punch-list
   items.
 
@@ -984,11 +992,19 @@ scripts, section types or schemas.
 - **MDX is code.** An MDX entry can import any component, so the collections
   an editor works in load `.md` only; MDX collections are developer-owned.
 - **Sections are a closed vocabulary, base + project.** `src/schema/sections.ts`
-  holds the base types every project gets — each one a block the system already
-  has — and a project slot for a site's own. One renderer (`SectionStack`)
+  holds the base types every project gets — items, faq, cta, logos, prose,
+  split, features, cards, stats, quote, each drawn on the example page
+  `/sections` so the harness sweeps it — and a project slot for a site's own.
+  There is no hero type: a page's hero is its entry's own fields. One renderer (`SectionStack`)
   switches over the union, exhaustively: a type with no branch fails
   `astro check`. Each built-in page lists the types it may use; a new type is a
   developer change, never an approximation with the wrong one.
+- **Long-form text is the page's Markdown body**, drawn where its one `prose`
+  section stands, and checked against a closed list of tags and attributes
+  (`PROSE_TAGS`, src/lib/site.ts): Markdown passes HTML through, and the list is
+  what keeps a body from carrying an `<iframe>`, an inline style or a second
+  `h1`. A body with no `prose` section, or the reverse, fails the build rather
+  than dropping text.
 - **A page is a file.** A `slug` entry becomes `/<slug>` with no code change:
   built by `[slug].astro`, in the sitemap and `llms.txt`, swept by every
   rendered check. Reserved slugs (the system's routes and root files) and
