@@ -458,6 +458,14 @@ Block rules:
   & Props` means the type is intact; a bare `IntrinsicAttributes`, or no error at
   all, means it is gone.
 - Used 3+ times with identical meaning → becomes a block.
+- **No inline `style`.** A value that varies per instance is a prop mapped to
+  complete literal classes, as every other variant is. The one exception is a
+  value read from an asset's own geometry, which no class can know.
+  `ClientLogo`'s ratio, from each SVG's `viewBox`, is **the only one**. It is
+  declared by name, with its reason, in the build contracts. The next one
+  argues its case there. `Clip`'s
+  `aspect` is a closed set, so it maps to `aspect-16/9`, `aspect-3/2` and
+  `aspect-1/1`, not to a style.
 - **No arbitrary value without a declaration; twice = new token.** Every
   arbitrary utility that compiles (`max-h-[80svh]`, `[mask-type:alpha]`,
   `max-[600px]:`) is listed in `ARBITRARY_BY_DESIGN`
@@ -704,6 +712,14 @@ missing required slot **fails the build**.
   source as text, so a utility named in a comment ships its rule; residue that
   cannot be avoided is declared by exact name, and a declaration that stops
   being needed fails as stale.
+- **Section components are composed from the kit** (13): an import outside
+  the atoms, blocks and `astro:assets`, a `style` attribute, a `<style>` or
+  a `<script>` fails by file. Any inline `style` elsewhere fails unless
+  declared (4.2). Every section type's free-text fields are capped and every
+  type is drawn on `/sections`. These are build contracts, not new checks,
+  and each one has demonstrated its own red path like any check. Folding a
+  rule into an existing check does not excuse it from failing once on
+  purpose.
 - **Arbitrary values are declared, used once, and never leak** (4.2), read
   from the built CSS: what compiled, not what someone typed. Undeclared,
   used twice, reading a token outside `@theme`, or declared and no longer
@@ -992,29 +1008,85 @@ animating anything else is a performance bug with a visual symptom.
 ## 13. Agent editing
 
 The client edits the site by asking their own Claude. **The boundary: whoever
-edits composes from the system and never extends it** — content, pages built
-from existing sections, menus, pictures, redirects; never components, styles,
-scripts, section types or schemas.
+edits composes from the system, and may extend its vocabulary but never its
+foundation.** Content, pages built from existing sections, menus, pictures and
+redirects are editing. A new section type, built only from the base kit and
+the tokens, is extending the vocabulary. Components, tokens, styles, scripts,
+schemas and the harness are the foundation, and they stay a developer's.
 
-- **Two modes, one default.** `AGENTS.md` carries Build mode (developers) and
-  Editing mode (content), and states on one line which applies when nobody says.
-  The template defaults to Build; a project handed to a client switches that
-  line to Editing (README, handoff). Editing mode holds its own rules, because
-  an agent in it is told not to read this document.
+- **Three modes, one default.** `AGENTS.md` carries Build mode (developers),
+  Section mode (a new section type, nothing else) and Editing mode (content),
+  and states on one line which applies when nobody says. The template defaults
+  to Build; a project handed to a client switches that line to Editing
+  (README, handoff), and an agent there enters Section mode only when a request
+  needs a section the site does not have. Editing and Section mode each hold
+  their own rules, because an agent in either is told not to read this
+  document.
 - **The editing surface is content files.** Pages (`src/content/pages/`: a
   built-in `route` or a new `slug`, a hero, an ordered list of typed sections),
   shared labels and menus (`site/site.md`), items, posts, redirects, and
   pictures in named folders. Everything else is a developer change.
 - **MDX is code.** An MDX entry can import any component, so the collections
   an editor works in load `.md` only; MDX collections are developer-owned.
-- **Sections are a closed vocabulary, base + project.** `src/schema/sections.ts`
+- **Sections are a vocabulary, base + project, closed to Editing mode.** `src/schema/sections.ts`
   holds the base types every project gets — items, faq, cta, logos, prose,
   split, features, cards, stats, quote, each drawn on the example page
   `/sections` so the harness sweeps it — and a project slot for a site's own.
   There is no hero type: a page's hero is its entry's own fields. One renderer (`SectionStack`)
   switches over the union, exhaustively: a type with no branch fails
-  `astro check`. Each built-in page lists the types it may use; a new type is a
-  developer change, never an approximation with the wrong one.
+  `astro check`. Each built-in page lists the types it may use. Editing mode
+  never approximates a missing type with the wrong one; it says a new section
+  is needed, which is Section mode's work.
+- **Section mode adds one section type and touches nothing else.** Its paths:
+  - `src/components/sections/<Name>.astro`, the type's component, one file
+    per type;
+  - `src/schema/project-sections.ts`, the type's schema. Project types move
+    out of `src/schema/sections.ts`, so that a path alone tells a project
+    type from a base one;
+  - `src/components/sections/ProjectSection.astro`, the project types' own
+    switch, one explicit branch per type, exhaustive like `SectionStack`.
+    `SectionStack` hands every project type to it and stays base;
+  - the type's band on `/sections`, its fixture: realistic copy at the
+    lengths the layout is drawn for;
+  - and content, so the same PR can put the new section on the page that
+    asked for it.
+
+  Its documentation is the schema's field comments, the same text Editing
+  mode reads. Everything else is the foundation: `src/styles/`, the atoms,
+  blocks and shells, `Section`, `SectionStack`, `src/lib/`,
+  `src/content.config.ts`, the base section types, scripts, config, CI and
+  `package.json`.
+- **A section is composed from the kit, and verify proves it** (9). A
+  section component:
+  - imports only what an **explicit allowlist** names: `src/components/atoms/`,
+    `src/components/blocks/`, `astro:assets`, and type-only imports from
+    `src/lib/` and `src/schema/`. Anything not on the list fails, including
+    a folder added after the list was written. That is why it is an
+    allowlist and not a denylist. It never imports `Section`, because
+    `SectionStack` wraps it, and it never imports a script or a package;
+  - carries no `style` attribute, no `<style>` and no `<script>`. A value
+    that varies per instance is a prop mapped to literal classes (4.2);
+  - takes only what the token layer and the arbitrary-value check already
+    allow, so a raw colour or a one-off value does not compile or does not
+    pass.
+
+  Every section type, base and project, caps every **short field that sits
+  in a fixed layout** (`LENGTH_CAPS`): headings, card and feature titles,
+  button and link labels, eyebrows, captions, quote attributions. A layout is
+  never handed a heading it was not drawn for. **Long text is not capped
+  tightly.** Answers, bodies, ledes and the Markdown body have no cap or a
+  generous ceiling, because a tight cap cuts good content rather than
+  protecting a layout.
+  Every picture it takes has required alt text (`picture`). Every type is
+  drawn on `/sections`. A section the kit cannot build, because it needs a
+  new component, a new token or a script, is a foundation change: Section
+  mode stops and says what is missing.
+- **The checks cover the code; a person covers the look.** A Section-mode PR
+  opens as a draft. `CODEOWNERS` names the project's design owner for
+  `src/components/sections/` and `src/schema/project-sections.ts`, and
+  branch protection requires a code owner's review, so it merges only after
+  the design owner has approved the preview. The design owner is whoever owns
+  how the site looks, not necessarily a developer.
 - **Layout choices are small enums over existing tokens, never values.** A
   section's band takes `theme: light | dark` (Section's own `theme`); an
   action takes `style: button | link`. Each choice maps to classes the system
@@ -1039,14 +1111,17 @@ scripts, section types or schemas.
   built by `[slug].astro`, in the sitemap and `llms.txt`, swept by every
   rendered check. Reserved slugs (the system's routes and root files) and
   duplicates fail the build by name.
-- **The schema is the guard, and it is strict.** Unknown keys fail. Fields a
-  layout is drawn to carry length caps (the starter's copy plus about 10%), a
-  description is 50–160 characters, a share picture is at least the size it is
+- **The schema is the guard, and it is strict.** Unknown keys fail. Every
+  short field in a fixed layout carries a length cap, set from the copy its
+  layout was drawn for plus about 10%, and long text does not. A description
+  is 50–160 characters, and a share picture is at least the size it is
   cropped to. A rule the schema cannot see — a picture's pixels — is checked in
   the adapter, where it can.
-- **Every change is a pull request, gated three ways** (9): **scope** (only
-  content paths changed; a developer marks a code change with the `dev-change`
-  label, which must exist before the first PR), **urls** (a renamed or removed
+- **Every change is a pull request, gated three ways** (9): **scope** (three
+  lanes, read from the diff: only content paths is content; content plus
+  Section mode's paths is a section change, which also needs the design
+  owner; anything else fails unless a developer marks it with the
+  `dev-change` label, which must exist before the first PR), **urls** (a renamed or removed
   page carries its redirect), and **verify**. Branch protection requires all
   three; an editing agent never merges its own PR and never changes a check to
   make it pass.
