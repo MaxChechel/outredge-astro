@@ -1257,10 +1257,70 @@ function sitemapMatchesThePages() {
   return { checks, failures, notes };
 }
 
+/**
+ * §13 — EVERY SECTION TYPE IS DRAWN ON THE GALLERY PAGE.
+ *
+ * `/sections` (src/content/pages/sections.md) draws each section type once, and
+ * that is how a type gets rendered at all seven widths, read by axe and tabbed
+ * through on every verify: a type no page uses is code nothing checks. The spec
+ * said so and nothing held it — a type added to src/schema/sections.ts and never
+ * written into the gallery would ship unswept until a client's page first used
+ * it, in production.
+ *
+ * Read from SOURCE, both ends: the types are the `type: z.literal('…')` members
+ * of the section union (base and project types live in one file), and the page's
+ * types are its front matter's `- type:` lines. That the page itself is built and
+ * swept is `swept pages cover the build`'s job.
+ */
+function everySectionTypeIsDrawn() {
+  const notes = [];
+  let checks = 0;
+  let failures = 0;
+
+  const SCHEMA = 'src/schema/sections.ts';
+  const types = [...readFileSync(SCHEMA, 'utf8').matchAll(/\btype:\s*z\.literal\(\s*'([a-z][\w-]*)'\s*\)/g)].map((m) => m[1]);
+  checks++;
+  if (types.length === 0) {
+    failures++;
+    notes.push(`${SCHEMA}: no \`type: z.literal('…')\` found — this contract can no longer read the section types. Fix the contract, not the schema.`);
+    return { checks, failures, notes };
+  }
+
+  const dir = 'src/content/pages';
+  const gallery = readdirSync(dir)
+    .filter((f) => f.endsWith('.md'))
+    .map((f) => ({ file: join(dir, f), text: readFileSync(join(dir, f), 'utf8') }))
+    .find(({ text }) => /^slug:\s*sections\s*$/m.test(/^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? ''));
+  checks++;
+  if (!gallery) {
+    failures++;
+    notes.push(
+      `no page in ${dir} has \`slug: sections\`. The gallery is where every section type is drawn and swept ` +
+        '(§13); restore it, with one band per type.',
+    );
+    return { checks, failures, notes };
+  }
+
+  const frontmatter = /^---\n([\s\S]*?)\n---/.exec(gallery.text)?.[1] ?? '';
+  const drawn = new Set([...frontmatter.matchAll(/^\s*-\s+type:\s*([\w-]+)\s*$/gm)].map((m) => m[1]));
+  for (const type of types) {
+    checks++;
+    if (drawn.has(type)) continue;
+    failures++;
+    notes.push(
+      `section type "${type}" (${SCHEMA}) is not drawn on /sections. Add a band of it to ${gallery.file} — ` +
+        'realistic copy at the length the layout is drawn for — so every verify renders and checks it.',
+    );
+  }
+  if (failures === 0) notes.push(`${types.length} section type(s), each drawn on /sections (${gallery.file})`);
+  return { checks, failures, notes };
+}
+
 const CONTRACTS = [
   ['form ships disabled (§8)', formShipsDisabled],
   ['reveal runs before DOMContentLoaded (§12.2)', revealRunsBeforeDomContentLoaded],
   ['swept pages cover the build', sweptPagesCoverTheBuild],
+  ['every section type drawn (§13)', everySectionTypeIsDrawn],
   ['404 page ships', notFoundPageShips],
   ['llms.txt resolves', llmsTxtResolves],
   ['sitemap matches the pages', sitemapMatchesThePages],

@@ -44,6 +44,7 @@ npm run verify            # the §9 pass. Every commit. Fast, hermetic, never do
 npm run lighthouse        # the §9 gate audit, behind wrangler pages dev. Every phase gate.
 npm run check             # astro check on its own
 npm run springs           # regenerate the linear() spring easings
+npm run shots -- /a /b    # phone and desktop screenshots of those pages, for a PR
 ```
 
 ### `npm run verify`
@@ -64,7 +65,7 @@ real output:
 | reveal contract | every scroll-reveal group: visible with scripting off, visible under reduced motion, revealed by the head failsafe when the module throws, and arriving when scrolled to |
 | axe-core | wcag2a/aa, 21a/aa, 22aa and best-practice, at 390 and 1440, zero violations |
 | Turnstile fit | on the configured build, the live widget renders and its frame stays inside its column at every width — measured in pixels, because the frame is in a closed shadow root the DOM cannot see into. **Needs the network** |
-| build contracts | rules the compiler cannot enforce, asserted against the built HTML and source: a form with no configured endpoint ships disabled, `as` is reserved for Section, a production build emits no styleguide route, every build ships a noindexed `404.html`, `llms.txt` is well-formed and links only built, indexable pages on the canonical origin, the sitemap lists every built indexable page and nothing else, every redirect is sound (target built, no duplicate, chain, loop or shadowed page), every behaviour script is imported by the block that needs it, `PAGES` covers every static page, every dynamic route family and every page added as content, and the reveal module runs before DOMContentLoaded on every page that reveals |
+| build contracts | rules the compiler cannot enforce, asserted against the built HTML and source: a form with no configured endpoint ships disabled, `as` is reserved for Section, a production build emits no styleguide route, every build ships a noindexed `404.html`, `llms.txt` is well-formed and links only built, indexable pages on the canonical origin, the sitemap lists every built indexable page and nothing else, every redirect is sound (target built, no duplicate, chain, loop or shadowed page), every behaviour script is imported by the block that needs it, every section type in `src/schema/sections.ts` is drawn on `/sections`, `PAGES` covers every static page, every dynamic route family and every page added as content, and the reveal module runs before DOMContentLoaded on every page that reveals |
 
 Two more run in CI on every pull request, beside `npm run verify`, because they
 compare the PR with its base rather than with itself:
@@ -74,12 +75,12 @@ compare the PR with its base rather than with itself:
 | `edit-scope.mjs <base>` | a content PR touches only content: `.md`/`.yaml` under `src/content/` and pictures in the named folders under `src/assets/` — never an `.mdx`, a component or a script. Skipped by the `dev-change` label |
 | `urls.mjs <base>` | no URL the base branch published has disappeared without a redirect, comparing the two builds' sitemaps. Not skippable |
 
-One more compares two builds, and is run by hand rather than by CI, because a
-difference it reports is not automatically wrong:
+Two tools are run by hand rather than by CI. Neither one passes or fails the site:
 
 | tool | what it reports |
 | --- | --- |
 | `npm run distdiff -- <ref>` | every way the working tree's build differs from `<ref>`'s: files outside `_astro/` byte for byte, `_astro/` assets by content (a renamed chunk with the same bytes is not a difference; a changed rule behind an unchanged name is), and each differing page as a tag-per-line diff. Exit 0 identical, 1 different. Run it on every refactor, dependency bump and template upgrade: a change meant to alter nothing must come back identical, and every difference a change does make is either a bug or a decision you record |
+| `npm run shots -- <paths>` | a full-page picture of each path at 390 and 1280 px, from the production build, into `.verify/shots/`, with reduced motion on and every lazy image loaded. A path the build does not have is an error, not a picture of the 404. Editing mode attaches these to its PR description (AGENTS.md, step 4) |
 
 **Every check reports its own executed count, and a check reporting zero fails
 the run even with zero failures.** A verification that cannot say how much it
@@ -300,6 +301,11 @@ expensive failure a marketing site has.
 
 - Cloudflare Pages, build command `npm run build` (**not**
   `build:styleguide` — production must not emit the styleguide).
+- **Connect the Pages project to the GitHub repo (human setup).** Set the
+  production branch to `main`, so every merge deploys and nothing else does,
+  and turn preview deployments on for pull requests. The host then posts a
+  preview link on each PR. Editing mode's review depends on that link: the
+  person who merges reads the change there, not in the diff.
 - `public/_headers` ships as-is unless a third-party script needs the CSP
   widened. Widen it deliberately and say why.
 - Redirects are content: `src/content/redirects.yaml`, written to
@@ -317,6 +323,11 @@ expensive failure a marketing site has.
   the content-only path and fails on any code change; adding the label later
   re-runs it); and branch protection on `main` requiring all three jobs from
   `.github/workflows/verify.yml` — `scope`, `urls` and `verify`.
+- **Turn on "Do not allow bypassing the above settings" once the client's
+  repo has a second person who can approve.** Until then an owner merging
+  their own PR needs the bypass. After that, the bypass only lets someone
+  skip the checks, so it should go. The template's own repo leaves it on,
+  because it has one maintainer.
 
 ### 10. Verify, then hand over
 
@@ -345,6 +356,35 @@ protection requires `scope`, `urls` and `verify`.
 to getting a change onto the site, in their words. Every
 `PROJECT: replace` in it is a name only the project knows: where they talk
 to Claude, what the items are, who the developer is.
+
+**Hide the section gallery.** In `src/content/pages/sections.md` set
+`noindex: true`, and take `/sections` out of `site.md`'s menus. The robots
+tag then says noindex and the sitemap and `llms.txt` leave it out. Keep the
+page reachable: it is the client team's catalogue of what they can compose,
+and where every new section type is reviewed. **Do not block it in
+`robots.txt`.** A blocked page is never crawled, so the noindex is never
+read, and a linked URL can still be indexed.
+
+**Check the protection is real, and write the answers in the project's
+WORKLOG:**
+- Who owns the repo: the client's organisation or ours.
+- Its GitHub plan.
+- Whether branch protection and required code-owner reviews are actually
+  enforced. On a **private repo on GitHub Free they are not**: the rules can
+  exist on paper and enforce nothing. That needs Pro, Team or Enterprise, or
+  a public repo.
+- Who the code owner is.
+
+A PR cannot be approved by its own author. The client's own Claude pushes as
+the client, so a code owner on our side can approve. Where we push, we
+push as a bot identity (a GitHub App), never as the code owner's own
+account.
+
+**Write `src/content/brand/brand.md` with the people who own the site.**
+Editing mode reads it before writing any words: how the site sounds, the
+terms it uses and avoids, and what its pictures show. The template's copy
+describes the template's own voice, and every line of it is meant to be
+replaced.
 
 ---
 
@@ -398,6 +438,8 @@ src/content/
   site/site.md           shared labels and the menus
   items/                 the items collection (.md editable, .mdx developer-owned)
   posts/                 one Markdown file per post, at /posts/<slug>
+  brand/brand.md         the site's voice, terms and picture rules; Editing
+                         mode reads it before writing a word
   redirects.yaml         old URLs → new. `{}` when there are none
 src/pages/
   [slug].astro           every page added as content

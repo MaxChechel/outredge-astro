@@ -57,6 +57,14 @@ section.
 
 For those, contact [PROJECT: replace — the developer, and how to reach them].
 
+## Your voice
+
+Claude writes in the voice your brand file describes: how the site sounds,
+the words you always use and the ones you never do, and what your pictures
+show. Your team owns that file, and changing it is a request like any other:
+"Add a rule: we say 'clients', never 'customers'." Every change Claude makes
+after that follows the new rule.
+
 ## Things Claude will ask you about
 
 - **Facts.** Prices, figures, dates, names, certifications: anything a reader

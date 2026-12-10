@@ -91,6 +91,33 @@ sections:
     quote: A check whose red path has never run is an assertion about the harness, not about the code.
     attribution: AGENTS.md
     source: the agent operating contract
+  - type: items
+    eyebrow: items
+    heading: Cards from their own collection
+    lede: An items section lists every entry in src/content/items/ as a card, in its order. The words on each card are written in the item, not on this page.
+  - type: logos
+    label: logos — marks drawn from src/assets/clients/
+    logos:
+      - { name: Mark One, slug: mark-one }
+      - { name: Mark Two, slug: mark-two }
+      - { name: Mark Three, slug: mark-three }
+  - type: faq
+    eyebrow: faq
+    heading: Questions and answers
+    items:
+      - question: Where are the answers written?
+        answer:
+          - In the page's front matter, one entry per question. Each answer is one or more paragraphs.
+      - question: Does a question need a script to open?
+        answer:
+          - No. Each one is a native disclosure, and it opens with the keyboard and without JavaScript.
+  - type: cta
+    eyebrow: cta
+    heading: Need a section that is not here?
+    body: That is a developer change. Ask for it.
+    actions:
+      - label: Contact
+        href: /contact
 ---
 
 This text is the page's body: ordinary Markdown below the front matter. It is

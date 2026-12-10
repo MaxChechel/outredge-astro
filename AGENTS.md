@@ -110,6 +110,8 @@ reviews the preview and merges.
 - `src/content/posts/*.md` — the posts, each at `/posts/<slug>` and listed on
   `/posts` newest first. A post's body is its Markdown, like a page's.
 - `src/content/redirects.yaml` — old URLs and where they go now.
+- `src/content/brand/brand.md` — how the site sounds, the words it uses and
+  avoids, and what its pictures show. Change it only when its owners ask.
 - New or replaced pictures in `src/assets/items/`, `src/assets/clients/`,
   `src/assets/pages/` and `src/assets/posts/`, referenced from content.
 
@@ -148,12 +150,38 @@ steps below.
    anything you had to decide that the request did not, and link the preview
    once the host posts it. If there is no remote to push to, stop after the
    commit and give the PR description in your reply.
+
+   **Screenshots.** Run `npm run shots -- <each affected path>`. It saves a
+   phone and a desktop picture of every page in `.verify/shots/`. Never
+   commit those pictures. Attach them to the PR description, each under its
+   path, if your tools can attach images to a PR. GitHub's API cannot: images
+   go in through the PR page itself. If you cannot attach them, or cannot run
+   Chrome, say so in the description in one line. The reviewer then uses the
+   preview link, and the PR still goes ahead.
 5. Never push to `main`, never merge your own PR, and never change a check to
    make it pass. If a check fails, the content is wrong: fix the content.
+6. **Three tries, then stop.** Each failing check names the rule, the file and
+   what to change. Fix that, and run it again. If the same check still fails
+   after three fixes, stop. Do not try a fourth, and do not route around it.
+   Leave the PR open, and in its description and your reply say:
+   - which check failed;
+   - its message, quoted;
+   - the three things you tried;
+   - what you think is wrong.
+
+   A check that keeps failing usually means the request needs a developer.
 
 ## Content rules
 
 - **The content files are the source of truth** for every word on the site.
+- **Write in the site's voice.** Before you write or rewrite any words, read
+  `src/content/brand/brand.md`:
+  - follow each `voice` rule;
+  - write each term's `use` word, never one of its `not` words;
+  - follow its `pictures` rules for every picture and its alt text.
+
+  Where a rule and the request disagree, do what was asked and say so in the
+  PR.
 - **The schema is strict on purpose.** An unknown or misspelled key fails the
   build. Do not add keys; if something has no field, it needs a developer.
 - **A `slug` is a URL.** Never change a live one without being asked. Any
