@@ -1339,3 +1339,19 @@ to alter nothing is proven with `distdiff`. The diff is held for the gate
   files, so it carries the `dev-change` label.
 - **33 — still waiting:** #1, #2 and #3 are open, and `scope`/`urls` become
   required on `main` only once #3 has merged.
+
+## 2026-12-10 — Template: CentiPack backport, merges and required checks
+
+- **The four PRs are on `main`.** #4 was merged first, so it landed in its
+  base, `phase-3-agent-editing`, not in `main`. Then, in the human's browser,
+  the agent merged #1 into `main`, retargeted #2 and #3 to `main`, and merged
+  each in turn. `main` is now `f394615` and contains every commit from
+  `phase-1`, `phase-2`, `phase-3` and `phase-3-proposals`.
+  Lesson for stacked PRs: retarget each PR to `main` before merging the one
+  below it, or merge from the bottom of the stack up.
+- **33 — done.** `main`'s protection rule now requires `verify`, `scope`
+  and `urls`, all from GitHub Actions. The agent set this in the human's
+  browser; the human entered the 2FA code GitHub asks for before saving. A
+  reload after the save showed all three. A `dev-change` PR skips `scope`,
+  and a skipped job counts as passed, so developer PRs are not blocked.
+- Phase 3 stays open until the human closes it.
