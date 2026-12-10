@@ -1662,3 +1662,132 @@ The human answered "yes to all, push and merge when green".
 - **42 — `space` per section stays unbuilt.**
 - **43 — push `phase-4-backlog`, open a PR with `dev-change`, and
   merge it when green.**
+
+## 2026-12-10 — Template: PR #8 merged; rulings on agent editing; the four small items (Phase 5)
+
+PR #8 (`phase-4-backlog`) was merged into `main` with every check green
+(`2a7c5a2`).
+
+### Rulings received
+
+The human reviewed a brief for "no developer" agent editing (written
+outside this repo) against what exists, then ruled:
+
+1. **Section mode: yes, as a spec change to §13, drafted and shown
+   before anything is built.** The ruling covers:
+   - new section types composed only from the base kit and tokens;
+   - Section-mode PRs held as drafts until a named design owner
+     approves the preview, enforced through CODEOWNERS;
+   - a third mode in `AGENTS.md` and a new-section skill;
+   - three missing checks: an import allowlist, a ban on inline
+     `style`, and length caps on every section type;
+   - a proposed ruling for the two inline `aspect-ratio` uses;
+   - a section lane in `scope`;
+   - keeping `SectionStack`'s explicit branch per type.
+2. **Build four small items first:**
+   - every section type on `/sections`;
+   - a retry cap;
+   - a brand and voice file;
+   - screenshots in the PR description.
+3. **Branch-protection bypass stays on in the template.** The README
+   tells client repos to turn it off once they have a second approver.
+4. **Preview deploys and deploy-from-`main` stay human hosting steps**
+   in the README. No repo change.
+
+The order is: the four items, then the §13 draft for review, then
+Section mode.
+
+### Built (branch `phase-5-editing`, four commits, not pushed)
+
+- **Every section type is drawn on `/sections`** (32f070d), as a build
+  contract.
+  - **It failed on its first run, on the template itself:** `items`,
+    `faq`, `cta` and `logos` were only on the home and FAQ pages, so
+    §13's "each drawn on /sections" had never been true. One band of
+    each was added.
+  - Red path: those four types named, exit 1. With the gallery page
+    removed it fails on "no page … has `slug: sections`", exit 1.
+- **A brand and voice file** (df48413): `src/content/brand/brand.md`.
+  - It is a collection of one, with `voice`, `terms` (use / not /
+    why) and `pictures`. It is a collection because edit-scope admits
+    any `.md` under `src/content/` on the grounds that a schema checks
+    it.
+  - The template's copy is marked `PROJECT: replace`.
+  - Its terms were checked against the existing content. "Component"
+    came off the section term's avoid list because four content lines
+    use it, correctly, for code.
+  - Red path: an unknown key fails the build by name.
+- **`npm run shots`** (e786afe) saves full-page PNGs at 390 and 1280
+  into `.verify/shots/`. It is a tool, not a check.
+  - It caught its own bug on the first run: lazy images below the fold
+    came out as empty frames. Every image is now loaded and decoded
+    before capture.
+  - A path the build lacks exits 1, and no paths exits 2.
+- **Docs** (5f3f3c5):
+  - Editing mode step 6, **three tries then stop**: report the check,
+    its message, the three fixes tried, and a diagnosis.
+  - The brand file is read before writing any words.
+  - Step 4 now asks for screenshots. GitHub's API cannot attach
+    images, so an agent whose tools cannot attach them says so in one
+    line, and the preview link stands in.
+  - README:
+    - hosting setup: connect Pages to GitHub, production branch
+      `main`, PR previews on;
+    - the bypass note;
+    - the brand file in the handover;
+    - shots in the commands and tools.
+
+### Measured
+
+`npm run verify`: **PASS, 13 checks, 1,645 assertions** (1,630
+before: the new contract and the four new bands). The new bands were
+looked at in `npm run shots` output at 390 and 1280.
+
+### The §13 draft (held for review, not applied)
+
+- **Three modes.** Section mode may add one section type and nothing
+  else. Its paths:
+  - `src/components/sections/<Name>.astro`;
+  - `src/schema/project-sections.ts`. Project types move out of
+    `sections.ts`, so a path alone tells project from base;
+  - `src/components/sections/ProjectSection.astro`, an exhaustive
+    switch for project types. `SectionStack` hands every project type
+    to it and stays base;
+  - the type's band on `/sections`;
+  - content.
+- **New build contracts, so the count stays at 13:**
+  - the import allowlist (atoms, blocks, `astro:assets`, types);
+  - no `style`, `<style>` or `<script>` in a section component;
+  - inline `style` elsewhere only when declared;
+  - every free-text field on every section type capped.
+- **The aspect-ratio ruling:**
+  - `Clip`'s `aspect` is a closed enum, so it maps to literal
+    `aspect-16/9`, `aspect-3/2` and `aspect-1/1` classes.
+    (`aspect-3/2` already compiles here.)
+  - `ClientLogo`'s ratio comes from each SVG's `viewBox`, which no
+    class can know. It is the one declared exception: "a value read
+    from an asset's own geometry".
+- **Review:** a Section-mode PR opens as a draft. CODEOWNERS names the
+  design owner for the section paths, and branch protection requires a
+  code-owner review.
+- **`scope` lanes, read from the diff with no new label:** content;
+  content plus section paths; anything else needs `dev-change`.
+
+### Open questions
+
+44. Apply the §13 draft as written?
+45. Caps on **every** free-text field of **every** section type,
+    base included. About 18 base fields have none today. Each cap is
+    set from its layout (copy plus about 10%), not guessed. Estimate:
+    0.5–1 day. Yes, or project types only?
+46. GitHub does not let a PR's author approve it. If the design owner
+    is the person whose account the agent pushes with, their own
+    approval cannot satisfy CODEOWNERS. Options: (a) the agent pushes
+    with a separate bot account, so a person can approve; (b) a second
+    person is the design owner; (c) the design owner is a team, so
+    someone other than the author can approve.
+47. `/sections` in a client project: the brief wants the gallery
+    non-indexed. Set `noindex: true` and keep it out of the menus at
+    handover (README), and keep it public in the template as its demo?
+48. Push `phase-5-editing`, open a PR with `dev-change`, and merge when
+    green?
