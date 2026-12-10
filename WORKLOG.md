@@ -1433,3 +1433,53 @@ major version no one upstream has tested. Recheck when svgo moves
 37. TypeScript 7 (and @astrojs/check against it): a separate task, or
     leave it?
 38. Push `deps-upgrade` and open a PR with `dev-change`?
+
+## 2026-12-10 — Template: rulings on the dependency task; TypeScript 7 (question 37)
+
+### Rulings
+
+- **36 — accepted.** The five moderate advisories on svgo's css-what stand.
+  Recheck when svgo ships a release on css-what 8.
+- **37 — a separate task.** Done below, same day.
+- **38 — pushed, PR #6 opened with `dev-change`, merged by the agent in the
+  human's browser once all checks were green** (`5ddd09c`).
+
+### TypeScript 7: blocked upstream, not upgraded
+
+- **What TypeScript 7.0.2 ships:** no programmatic compiler API. The
+  package's main entry is a version file plus `unstable/*` exports.
+- **What `astro check` needs:** `@astrojs/check` (latest 0.9.12, and no
+  prerelease does better) declares `typescript: ^5 || ^6`, and its
+  language server is built on the TypeScript JS API.
+- **Tried on a throwaway branch:** installed typescript@7.0.2.
+  - npm accepted the peer mismatch, flagging it "invalid", and kept 6.0.3
+    nested for the language server.
+  - `astro check` refused, exit 1: "astro check does not currently support
+    TypeScript 7.0. To continue using astro check, install TypeScript 6
+    instead."
+  - Astro's message names the way forward: `astro check` will be
+    deprecated, and checking `.astro` files on TypeScript 7.1+ is
+    experimental through `@astrojs/ts-content-mapper`. TypeScript 7.1 is
+    not released.
+- **Ruling: stay on TypeScript 6.** Revisit when TypeScript 7.1 ships and
+  `@astrojs/ts-content-mapper` is no longer experimental.
+
+### The harness caught it (an incidental red path)
+
+`npm run verify` with TypeScript 7 installed:
+
+- **EMPTY astro check**: "could not parse astro check output — treating as
+  unverified", with the refusal quoted;
+- "1 check(s) reported ZERO executed assertions: astro check";
+- **§9 FAIL, exit 1.**
+
+The other 11 checks passed (1,311 assertions). So a checker that refuses to
+run cannot pass verify, even though its counts are parsed from the output
+and its exit code is not read. That rule (§9: a check that reports zero
+fails) is now shown against a real upstream failure, not only an injected
+one. Reverted to TypeScript 6.0.3 afterwards; nothing about TypeScript is
+committed.
+
+### Open questions
+
+39. Push this WORKLOG-only branch (`worklog-ts7`) and merge it when green?
