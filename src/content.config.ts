@@ -4,6 +4,8 @@ import { file, glob } from 'astro/loaders';
    Astro 7, and a deprecated import is a migration someone else has to do later. */
 import { z } from 'zod';
 import { action, LENGTH_CAPS, picture, section, type SectionType } from './schema/sections';
+import { ALT, CAPS, long, short } from './schema/fields.ts';
+import { PROJECT_SECTION_TYPES } from './schema/project-sections.ts';
 
 /**
  * Content collections (§5).
@@ -39,7 +41,7 @@ import { action, LENGTH_CAPS, picture, section, type SectionType } from './schem
 const itemSchema = ({ image }: SchemaContext) =>
   z
     .object({
-      title: z.string(),
+      title: short(CAPS.title),
       /**
        * A FIELD, NOT THE ENTRY ID. Every filename here happens to equal its
        * slug, so a lookup by `entry.id` would work today and break silently the
@@ -47,13 +49,13 @@ const itemSchema = ({ image }: SchemaContext) =>
        * never `entry.id`. A CMS query projects it (`"slug": slug.current`).
        */
       slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'lowercase words joined by hyphens'),
-      summary: z.string(),
+      summary: long(),
       cover: image(),
       /** Non-null alt, always (§7). Required by the schema, not by review. */
-      coverAlt: z.string(),
+      coverAlt: z.string().min(1).max(ALT, `alt text is one sentence: at most ${ALT} characters.`),
       /** Explicit ordering; editors do not get to rely on filename sort. */
       order: z.number().int().nonnegative(),
-      tags: z.array(z.string()).default([]),
+      tags: z.array(short(CAPS.tag)).default([]),
       publishedAt: z.coerce.date().optional(),
       /** Drafts are filtered in the adapter, in one place. */
       draft: z.boolean().default(false),
@@ -116,7 +118,13 @@ export const RESERVED_SLUGS = [
   '_redirects',
 ] as const;
 
-/** Which section types each built-in page draws, and what a new page may use. */
+/**
+ * Which section types each built-in page draws, and what a new page may use.
+ * A new page may use every type, base and project: a type Section mode adds
+ * (src/schema/project-sections.ts) is usable on a new page the moment it
+ * exists. A built-in page's list is part of its design and stays a
+ * developer's.
+ */
 const SECTIONS_BY_ROUTE: Record<(typeof ROUTES)[number], readonly SectionType[]> = {
   home: ['items', 'cta'],
   contact: [],
@@ -134,6 +142,7 @@ const NEW_PAGE_SECTIONS: readonly SectionType[] = [
   'cards',
   'stats',
   'quote',
+  ...(PROJECT_SECTION_TYPES as readonly SectionType[]),
 ];
 
 /** A search-result snippet is useful from 50 characters and cut off past 160. */
@@ -158,13 +167,13 @@ const pageSchema = ({ image }: SchemaContext) =>
       /** The snippet under the headline in a search result: 50 to 160 characters, written for the page. */
       description: z.string(),
       /** The page's short name: its entry in llms.txt. "Home", "Contact". */
-      label: z.string(),
+      label: short(CAPS.pageLabel),
       /** The small line above the page's heading. */
-      eyebrow: z.string().optional(),
+      eyebrow: short(CAPS.eyebrow).optional(),
       /** The page's H1. */
-      heading: z.string(),
+      heading: short(CAPS.pageHeading),
       /** The paragraph beside or under the H1. */
-      lede: z.string().optional(),
+      lede: long().optional(),
       /** Actions under the heading, in order: the first button is the primary one. At most two. */
       actions: z.array(action).max(2).default([]),
       /**
@@ -213,7 +222,7 @@ const pageSchema = ({ image }: SchemaContext) =>
             path: ['sections', index, 'type'],
             message:
               `page "${where}" cannot use a "${s.type}" section. It can use: ${allowed.join(', ') || 'none'}. ` +
-              'A new kind of section is a developer change.',
+              'A new kind of section is Section mode\'s work (AGENTS.md); a new section on a built-in page is a developer change.',
           });
         }
       });
@@ -271,7 +280,7 @@ const postSchema = ({ image }: SchemaContext) =>
         .string()
         .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'slug: lower case letters, digits and single hyphens, e.g. "spring-update".'),
       /** The post's headline: its H1, its line in the list, and the browser tab. */
-      title: z.string(),
+      title: short(CAPS.postTitle),
       /** The snippet under the headline in a search result, and under the title in the list: 50 to 160 characters. */
       description: z.string(),
       /** The day it was published, written YYYY-MM-DD. The list is ordered by it. */
@@ -313,10 +322,10 @@ const posts = defineCollection({
 /** A link in a hand-made menu. A path on this site is checked against the build. */
 const menuLink = z
   .object({
-    label: z.string(),
+    label: short(CAPS.navLink),
     href: z.string().regex(/^(\/|https?:\/\/|mailto:)/, 'href: start with "/" for a page on this site, or a full https:// URL.'),
     /** A line under the label, where the menu has room for one (the desktop panel). */
-    description: z.string().optional(),
+    description: short(CAPS.navDescription).optional(),
   })
   .strict();
 
@@ -332,13 +341,13 @@ const siteSchema = z
     labels: z
       .object({
         /** The first thing a keyboard reaches on every page. */
-        skipLink: z.string(),
+        skipLink: short(CAPS.ui),
         /** The phone menu's button, for a screen reader. */
-        menu: z.string(),
+        menu: short(CAPS.ui),
         /** The button at the end of the header that goes to the contact page. */
-        contact: z.string(),
+        contact: short(CAPS.headerButton),
         /** Before a post's last-changed date: "Updated". */
-        updated: z.string(),
+        updated: short(CAPS.ui),
       })
       .strict(),
     /** The header's menu, in order. */
@@ -347,8 +356,8 @@ const siteSchema = z
         menuLink,
         z
           .object({
-            label: z.string(),
-            columns: z.array(z.object({ title: z.string(), links: z.array(menuLink).min(1) }).strict()).min(1),
+            label: short(CAPS.navLink),
+            columns: z.array(z.object({ title: short(CAPS.navLink), links: z.array(menuLink).min(1) }).strict()).min(1),
           })
           .strict(),
       ]),

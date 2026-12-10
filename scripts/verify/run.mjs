@@ -30,7 +30,7 @@ import { turnstile } from './turnstile.mjs';
    every check measures BASE, and both derive from the one env var. The
    wait-for-server loop is lib/preview.mjs, which owns the server's lifecycle
    and proves what is on the port before returning it. */
-import { PORT } from './lib/cdp.mjs';
+import { PORT, WIDTHS } from './lib/cdp.mjs';
 
 function run(cmd, args, env = {}) {
   return new Promise((resolve) => {
@@ -124,7 +124,7 @@ try {
   preview = await startPreview({ port: PORT });
   process.stdout.write(dim(`  serving dist (${preview.bytes} B on /)…   \r`));
 
-  process.stdout.write(dim('  sweep (7 widths)…            \r'));
+  process.stdout.write(dim(`  sweep (${WIDTHS.length} widths)…           \r`));
   results.push(await sweep());
   process.stdout.write(dim('  keyboard…                    \r'));
   results.push(await keyboard());

@@ -42,13 +42,24 @@ That step is always a person.
 - **What search engines show**: each page's title and the short description
   under it.
 
+## A new kind of section
+
+If a page needs a kind of section the site does not have yet (a numbered
+process, a timeline, a price table), Claude can add one, built only from the
+parts the site already uses. That proposal is different in two ways: it opens
+as a draft, and it cannot be merged until [PROJECT: replace — the design
+owner: whoever owns how the site looks] has opened the preview and approved
+how the new section looks. `/sections` shows every kind of section the site
+has, the new one included.
+
 ## What needs a developer
 
 Claude will tell you plainly when a request is one of these, and say what
 would have to change. It will not try to fake it with the wrong kind of
 section.
 
-- A new kind of section or layout the site does not have yet.
+- A new layout, or a section that needs something the site does not have
+  yet: a new colour or size, an animation, a carousel. Claude will say so.
 - Forms, and anything else that does something when it is clicked.
 - Colours, fonts, spacing, and how things look in general.
 - Videos. They are stored with the hosting, not with the words.
@@ -91,11 +102,15 @@ developer].
 
 - **Search descriptions are 50 to 160 characters.** Shorter says too little,
   and search engines cut off anything longer.
-- **A few places have a maximum length** because the design is drawn for
-  them, such as the main heading on the home page. If a change goes over,
-  the check names the place and the limit.
-- **Every other piece of text has no hard limit, but the layout is drawn for
-  the copy it has.** A paragraph three times longer will still work, and may
-  not look the way it was designed to.
+- **Every piece of text has a maximum length.** Short ones that sit in a
+  fixed place (headings, button labels, menu links, card titles) have tight
+  limits, because the design is drawn for them. Paragraphs and answers have
+  generous ones. If a change goes over, the check names the place and the
+  limit.
+- **Under the limit, the layout is still drawn for the copy it has.** A
+  paragraph three times longer will still work, and may not look the way it
+  was designed to.
+- **The menu at the top fits about four short links.** A longer menu fails a
+  check; some links can move into a group or the footer.
 - **When something changes, it may be written in more than one place.** Claude
   searches the whole site for it, but you know where you have said it.

@@ -12,7 +12,9 @@
  * the hero is (PageHero.astro). Each composes so the things that should arrive
  * are the Section's DIRECT children.
  *
- * PROJECT: a project section type gets its branch here, beside the base ones.
+ * PROJECT TYPES (src/schema/project-sections.ts) are not drawn here. Each one
+ * is handed to src/components/sections/ProjectSection.astro, inside one standard
+ * Section, so Section mode adds sections without touching this file (§13).
  */
 import Section from './Section.astro';
 import SectionHeader from './blocks/SectionHeader.astro';
@@ -25,7 +27,8 @@ import FeatureGrid from './blocks/FeatureGrid.astro';
 import CardGrid from './blocks/CardGrid.astro';
 import Stats from './blocks/Stats.astro';
 import Quote from './blocks/Quote.astro';
-import type { SectionView } from '../lib/site';
+import ProjectSection from './sections/ProjectSection.astro';
+import { isProjectSection, type SectionView } from '../lib/site';
 
 interface Props {
   sections: readonly SectionView[];
@@ -46,6 +49,14 @@ const unhandled = (s: never): never => {
 
 {
   sections.map((s) => {
+    /* `s` is `never` here while the project has no types of its own, so the
+       band's theme is read through a widened type rather than off `s`. */
+    if (isProjectSection(s))
+      return (
+        <Section theme={(s as { theme?: 'light' | 'dark' }).theme} space="lg" innerClass="gap-lg flex flex-col" reveal>
+          <ProjectSection section={s} />
+        </Section>
+      );
     switch (s.type) {
       case 'items':
         return (

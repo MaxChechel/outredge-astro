@@ -13,12 +13,13 @@ working example to copy the shape of.
 
 ## Steps
 
-1. **Check the request fits the sections that exist.** A new page may use the
-   types in `NEW_PAGE_SECTIONS` (`src/content.config.ts`), each defined in
-   `src/schema/sections.ts`. If the request needs anything else — a new kind of
-   block, a form, a different layout — **say plainly that it needs a
-   developer** and describe what would have to be built. Do not approximate it
-   with the wrong section.
+1. **Check the request fits the sections that exist.** A new page may use
+   every section type: the base ones in `src/schema/sections.ts` and the
+   site's own in `src/schema/project-sections.ts`. If the request needs a new
+   kind of section, that is Section mode (`AGENTS.md`, the new-section skill).
+   If it needs a form, a script or a different layout, **say plainly that it
+   needs a developer** and describe what would have to be built. Never
+   approximate either with the wrong section.
 2. **Pick the `slug`**: lower case, words joined by hyphens, and not one of
    `RESERVED_SLUGS` (`src/content.config.ts`) — the build refuses those and
    names them. Name the file after it.

@@ -75,7 +75,7 @@ const linkClass =
       {/* Desktop bar. Hidden below lg, where the disclosure takes over. Skipped
            when there is nothing to list, rather than shipping an empty list. */}
       {navigation.length > 0 && (
-      <ul class="list-bare gap-lg hidden items-center lg:flex">
+      <ul class="list-bare gap-lg hidden items-center whitespace-nowrap lg:flex">
         {
           navigation.map((item) =>
             isGroup(item) ? (

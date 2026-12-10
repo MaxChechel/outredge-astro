@@ -18,13 +18,14 @@ component or a page template; if you think it is, it is a developer change.
    and words every page shares — the skip link, the menu labels, the menus
    themselves — are in `site/site.md`.
 2. **Read the comment above that field** in `src/content.config.ts` (section
-   fields: `src/schema/sections.ts`). It says where the field appears and any
-   limit on it.
+   fields: `src/schema/sections.ts`, or `src/schema/project-sections.ts` for
+   the site's own types). It says where the field appears and any limit on it.
 3. **Edit only that field.** Keep the tone, and keep the length close to the
    original unless asked otherwise.
-4. **Some fields are drawn to a fixed shape** and capped in `LENGTH_CAPS`
-   (`src/schema/sections.ts`). Stay near their current length; the cap is a
-   ceiling, not a target.
+4. **Every text field has a length limit.** Short ones drawn to a fixed
+   shape (headings, titles, labels) are tight: `CAPS` in
+   `src/schema/fields.ts`, and `LENGTH_CAPS` in `src/schema/sections.ts`. Stay
+   near the current length; the limit is a ceiling, not a target.
 5. **A `description` is a search-result snippet**: 50 to 160 characters,
    written for that page. If you change what a page says, re-read its
    description.

@@ -37,8 +37,8 @@ sections:
         body: A page's slug is its URL, and a renamed or removed one needs a redirect before the change can merge.
       - title: The sitemap and llms.txt
         body: Both list every indexable page, from the same entries, so neither can drift from the site.
-      - title: Seven widths
-        body: Every page is swept from 320 to 1440 pixels for overflow, headings and images.
+      - title: Every width that matters
+        body: Every page is swept from 320 to 1440 pixels, and where each layout switches on, for overflow, headings and images.
       - title: The keyboard and axe
         body: Every control is reached with real Tab presses, and axe-core runs at two widths.
       - title: A person merges it
@@ -111,10 +111,30 @@ sections:
       - question: Does a question need a script to open?
         answer:
           - No. Each one is a native disclosure, and it opens with the keyboard and without JavaScript.
+  - type: steps
+    eyebrow: steps — an example of a project section
+    heading: How a new kind of section reaches the site, from request to preview
+    lede: This one is not in the base set. It was added the way a project adds its own, in Section mode, and these are the steps it took.
+    steps:
+      - title: Check that no section here can draw it
+        body: Every type is on this page once. If one of them does the job, even with different words, the change is content.
+      - title: Write the fields, and give every one a limit it has to keep
+        body: Each field says what it is and where it shows. A field with no maximum fails the checks before anyone sees the page.
+      - title: Draw it from the parts that already exist
+        body: The same headings, buttons and grids every other section uses. No new colours, sizes or scripts; the checks read every import.
+      - title: Show it on this page at its real lengths
+        body: A band here is what every width, the keyboard check and axe run against.
+      - title: The design owner approves the preview
+        body: The pull request opens as a draft. The checks cover the code, a person covers the look, and only their approval lets it merge.
+      - title: It merges, and any new page can use it from then on
+        body: A built-in page keeps the sections it was designed with. A page added as content may use every type, this one included.
+    actions:
+      - label: Ask for a new section type
+        href: /contact
   - type: cta
     eyebrow: cta
     heading: Need a section that is not here?
-    body: That is a developer change. Ask for it.
+    body: Section mode adds one, built only from the kit, and the design owner approves it before it merges.
     actions:
       - label: Contact
         href: /contact
