@@ -1355,3 +1355,81 @@ to alter nothing is proven with `distdiff`. The diff is held for the gate
   reload after the save showed all three. A `dev-change` PR skips `scope`,
   and a skipped job counts as passed, so developer PRs are not blocked.
 - Phase 3 stays open until the human closes it.
+
+## 2026-12-10 — Template: dependency task (questions 21, 22)
+
+Phase 3 closed by the human. The backport brief is complete. The human
+picked the dependency task next.
+
+### What changed
+
+Every fix fits inside the existing ranges, so the minimums were raised and
+nothing went up a major version. Direct dependencies:
+astro 7.3.2 → 7.4.14, @astrojs/mdx 8.0.1 → 8.1.6, zod 4.6.2 → 4.6.7,
+tailwindcss and @tailwindcss/vite 4.3.3 → 4.3.5, @astrojs/check
+0.9.10 → 0.9.12, axe-core 4.13.0 → 4.14.1. Then `npm update` for the
+transitive set: vite 8.3.0 → 8.4.2, undici 8.10.2 → 8.14.1,
+sharp 0.35.4 → 0.35.6, devalue 5.9.2 → 6.0.4, source-map-js → 1.3.0,
+smol-toml → 1.9.1, fast-uri → 3.1.9.
+
+**Not changed:** TypeScript 6 → 7 and @types/node 24 → 26 are majors.
+@types/node follows the Node line we run (24), so it stays.
+TypeScript 7 is a separate decision (question 37).
+
+The lockfile gains 87 entries and loses 9. Most are platform binaries that
+npm records but installs only for the matching OS: Vite 8.4 nests its own
+rolldown with one binding per platform, plus wasm fallbacks. The truly new
+packages come from Astro 7.4 splitting into `@astrojs/runtime`,
+`@astrojs/vite-plugin-astro` and `@astrojs/astro2tsx`, plus small helpers
+(std-env, mri, tinyps, verkit, fnv1a-64). None is ours to justify, and
+none ships to the browser.
+
+### Audit
+
+Before: 12 vulnerabilities (6 high, 6 moderate). After: **5 moderate,
+0 high.**
+
+The 5 that remain are one chain: css-what 7.0.0 ← css-select ← svgo 4.1.0
+← astro. css-what 8.1.0 fixes it (2026-12-02), but svgo 4.1.0, its latest
+release, still requires `^7`. npm's only offered fix downgrades astro to
+5.15.9. **Accepted, not overridden.** The advisories are about parsing
+hostile CSS selectors. Here svgo runs at build time only, through
+`experimental.svgOptimizer`, on SVGs committed through a reviewed PR. The
+worst case is a CI build that fails. Forcing css-what 8 under svgo is a
+major version no one upstream has tested. Recheck when svgo moves
+(question 36).
+
+### Measured
+
+| | before (main f394615… + #5) | after |
+|---|---|---|
+| `npm run verify` | PASS, 12 checks, 1,312 assertions | PASS, 12 checks, 1,312 assertions |
+| Lighthouse `/` (mobile) | 100/100/100/100 | 100/100/100/100 |
+| Lighthouse `/styleguide` | 100/100/100 (SEO not audited, noindex) | same |
+
+`npm run distdiff origin/main`: five differences, each explained.
+
+1. **Three files gone:** `_astro/item-{one,two,three}.<hash>.webp`, the
+   full-size originals. No page, sitemap or feed referenced any of them in
+   the base build (grepped). Astro 7.4 stops writing originals nothing
+   uses, so 10–11 KB each of dead weight is gone. Every resized variant a
+   page uses is byte-identical.
+2. **`TextLink.css`, Tailwind 4.3.5's output:**
+   - the `@layer properties` fallback's browser test now reads
+     `margin-trim:block` instead of `inline`;
+   - `var(--x,)` is now printed `var(--x, )`, which means the same thing.
+
+   Both are upstream changes; none of our CSS changed. The first changes
+   which old Safari builds get the property fallbacks. The sweep runs in
+   Chrome, so it does not exercise that branch.
+3. **`styleguide.html`:** one paragraph keeps its source line breaks, where
+   7.3 collapsed them. HTML collapses that whitespace, so it renders
+   identically. It is the styleguide only, which is not shipped.
+
+### Open questions
+
+36. Recheck css-what when svgo ships a release on css-what 8. Until then
+    the five moderate advisories stand, as recorded above.
+37. TypeScript 7 (and @astrojs/check against it): a separate task, or
+    leave it?
+38. Push `deps-upgrade` and open a PR with `dev-change`?
