@@ -1483,3 +1483,169 @@ committed.
 ### Open questions
 
 39. Push this WORKLOG-only branch (`worklog-ts7`) and merge it when green?
+
+## 2026-12-10 — Template: F12b–h built (Phase 4 gate)
+
+The human picked all of F12b–h as one gated phase, and ruled that the
+`main` bypass setting stays as it is. Branch `phase-4-backlog`, five
+commits on `main` (8dac77a). Not pushed.
+
+### Built
+
+- **F12h, the arbitrary-value check** (d2d1b1e). Verify's 13th check.
+  It reads the built CSS, and every arbitrary value, property or
+  breakpoint must follow four rules:
+  - LEAK: it reads a token kept out of `@theme`, and it can never be
+    declared;
+  - UNDECLARED: it is not in `ARBITRARY_BY_DESIGN`;
+  - TWICE: it is used twice in `src/`;
+  - STALE: it is declared but no longer compiled.
+
+  Three values are declared, each with a reason.
+- **F12g, `style: button | link` on actions** (d96cdc5). One `Actions`
+  block now draws every action row: hero, Split and CtaBanner.
+  - The primary is the first button in the row, so a link written
+    first does not leave the row without one.
+  - Card links reject `style`, because it would be accepted and then
+    ignored.
+- **F12b, `theme: light | dark` per section** (5160462). It is passed
+  to `Section`.
+  - The CTA keeps its own panel `theme`. A second field there would be
+    two answers to one question.
+  - `/sections` sets a dark band, so every verify sweeps one.
+- **F12c, posts** (379f78b).
+  - Each post is at `/posts/<slug>`. `/posts` lists them newest first,
+    and its words come from its own page entry (`route: posts`).
+  - A post has a description (50–160 characters), a date, an optional
+    `updated` (never before `date`) and an optional cover, and its body
+    uses the page prose vocabulary.
+  - Each post page carries a BlogPosting structured-data node.
+  - The sitemap and `llms.txt` list the posts.
+  - Verify sweeps every post, and B14 requires that.
+  - Editing mode now covers posts: AGENTS.md, edit-scope, a new-post
+    skill, and changes to rename-or-remove and swap-image.
+- **F12e and F12f, `UPGRADING.md` and `EDITING.md`** (c9ee7bc).
+  - Template upgrades fetch the template as a remote and apply
+    `git diff <base> template/main -- <area> | git apply -3`. Tested
+    on a copy with unrelated history: it applies cleanly where the two
+    changed different lines, and leaves ordinary conflict markers where
+    both changed the same one.
+  - README step 1 now records the template base before `rm -rf .git`
+    deletes it.
+  - `EDITING.md` is for the client's team, in plain words. Its project
+    names are marked `PROJECT: replace`, and the handover step says to
+    fill them in.
+  - README's verify table gains the arbitrary check's row, which F12h
+    left out.
+
+Each red path is in its commit message. Every injected fault failed
+with exit 1 and named itself, and each was reverted:
+- arbitrary values: LEAK ×2, UNDECLARED value, property and breakpoint,
+  TWICE, STALE;
+- enum violations: `style: banner`, style on a card link, `theme: purple`;
+- posts: a description that is too short, `updated` before `date`, the
+  reserved slug `posts`, a duplicate post slug, `<img>` in a body, and
+  posts left out of the sweep (B14).
+
+### Decided, not built: `space` per section
+
+The notes said "maybe". §4.4 keeps spacing decisions out of pages: the
+rhythm per section type is the design, and no content has asked for
+more. An editor control for it would invite drift that no check can
+call wrong. Held for the gate (question 42).
+
+### F12d Keystatic: tested, not committed
+
+The setup tested was `@keystatic/core` 0.6.10, `@keystatic/astro`
+6.0.0 and `@astrojs/react` 7.1.9 on Astro 7.4, as an opt-in
+integration: `KEYSTATIC=1`, dev only, packages not in `package.json`.
+It ran in a throwaway worktree, driven through its UI over CDP.
+
+- **Works:** creating a post writes a file that our schema reads, except
+  that an empty object writes `cover: {}`, which the schema rejects.
+  Keystatic reads every `.md` entry and ignores `.mdx`.
+- **Cannot do pages or menus:** its `blocks` and `conditional` fields
+  store `{discriminant, value}`. Our section union and the nav's
+  link-or-group are plain discriminated objects.
+- **Refuses any undeclared key:** "Key on object value "cover" is not
+  allowed". So a field cannot be left out of Keystatic to keep it safe.
+  An entry carrying that key will not open.
+- **Its image fields own the file layout:**
+  - It looks only for `<directory>/<slug>/<field>.<ext>`.
+  - Our flat `src/assets/posts/arcs-dark.webp` read as empty. Saving
+    only a post's title **deleted `cover.src` from the file**, which
+    is silent data loss.
+  - With the picture moved to `<slug>/cover.webp`, a save copied it to
+    `<slug>/cover/src.webp`, rewrote the reference and deleted the
+    original.
+  - On an item, whose cover is required, an untouched save was silently
+    blocked: it wrote nothing and showed no message.
+- **Formatting noise:**
+  - Every save renumbers ordered lists `1. 1. 1.`; the page renders
+    the same.
+  - It folds long descriptions with `>-`.
+  - Every save is a diff beyond the edit.
+
+A Keystatic that is safe for us would mean moving every picture into its
+layout, widening edit-scope's single-level picture rule, and rewriting
+swap-image, new-item and new-post. That is structural, so it is the
+human's decision, not this phase's (question 41). Nothing is committed.
+The worktree is removed. The drafts are in the session scratchpad:
+`keystatic.config.draft.ts` and `keystatic-astro-config.draft.diff`.
+
+### Measured
+
+| | main (8dac77a) | phase-4-backlog (c9ee7bc) |
+|---|---|---|
+| `npm run verify` | PASS, 12 checks, 1,312 assertions | PASS, **13 checks, 1,630 assertions** |
+| pages swept | 6 | 9 (`/posts` and both posts added) |
+| Lighthouse `/` (mobile) | 100/100/100/100 | 100/100/100/100 |
+| Lighthouse `/styleguide` | 100/100/100 (SEO not audited) | same |
+
+The post pages were measured once, by temporarily adding them to
+`lighthouse.mjs`'s list and then reverting: `/posts` and
+`/posts/how-an-edit-reaches-the-site` (which has a cover) both scored
+100/100/100/100.
+
+`npm run distdiff -- main` found 14 differences, each meant:
+- **New pages:** `posts.html` and the two posts, plus the cover's three
+  variants.
+- **Footer:** every page gains its Posts link.
+- **Action rows:** every one gains `items-center` from Actions. The
+  buttons are equal height, so nothing moves visually.
+- **`/sections`:** gains the "Or write to us" link and the dark
+  features band, plus a lede line saying so.
+- **The styleguide's CtaBanner:** its second button is now a text link,
+  to show the style.
+- **Sitemap and `llms.txt`:** both list the posts; `llms.txt` has its
+  own `## Posts` list, newest first.
+
+The CSS and JS bytes are unchanged.
+
+### Spec
+
+Proposed, not applied. The diff is held for the gate (question 40).
+
+- §4.2 lists Actions and PostList.
+- §4.2's arbitrary-value rule becomes the declaration the harness reads,
+  and states the leak.
+- §9 gains the arbitrary-value check.
+- §13 adds posts to the editing surface, and adds a bullet on posts and
+  one on layout enums. That bullet says `space` was not built.
+- §11 and Open ruling 2 record Keystatic as tested and not adopted,
+  with the reasons above.
+
+### Open questions
+
+40. Apply the spec diff as drafted?
+41. Keystatic:
+    (a) leave it out, with the spec recording why (recommended);
+    (b) adopt its picture layout in the template: every picture moves
+        to `src/assets/<kind>/<slug>/<field>.<ext>`, edit-scope and
+        three skills change, and then the opt-in integration is
+        committed;
+    (c) offer it for posts without covers only. This does not work:
+        a post with a cover will not open.
+42. `space` per section: confirm it stays unbuilt.
+43. Push `phase-4-backlog`, open a PR with `dev-change`, and merge when
+    green?
