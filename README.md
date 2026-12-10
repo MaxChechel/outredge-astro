@@ -57,6 +57,7 @@ real output:
 | contrast matrix | every text token on every background in every theme clears 4.5:1, computed **from the built CSS**; control boundaries clear 3:1 |
 | dead classes | every class that reaches the browser resolves to a rule, matching built HTML against built CSS. A class that styles nothing fails the run |
 | unused rules | the other direction: every class the built CSS targets is used by some shipped build's markup or set by a shipped script. The scanner reads comments as text, so naming a utility in prose ships its rule; the residue that existed when the check was written is declared by exact name |
+| arbitrary values | every arbitrary utility in the built CSS — `p-[13px]`, `max-w-(--x)`, `[mask-type:alpha]`, `max-[600px]:` — is declared with a reason in `ARBITRARY_BY_DESIGN`, used once in `src/`, and still compiled. One that reads a token kept out of `@theme` (`max-w-(--container-narrow)`) fails as a leak and cannot be declared: it rebuilds what token placement forbids |
 | JS census | every script in `dist` is named, justified and inside its gzipped budget. An undeclared one fails the run |
 | overflow + structure | no horizontal overflow at 320/360/390/430/768/1024/1440, exactly one `h1` and it is the first heading, zero heading skips, every image with dimensions and a non-null alt |
 | keyboard | real Tab presses: every enabled control reachable, every focus visible, no ARIA impostors |
@@ -144,8 +145,14 @@ tells you by name.
 
 ```bash
 git clone <this repo> client-name && cd client-name
+git rev-parse HEAD       # the template commit this project starts from
 rm -rf .git && git init
 ```
+
+**Write that commit down** in the project's first commit message and first
+WORKLOG entry ("copy of outredge-system <sha>"). It is the base every later
+template upgrade diffs from ([UPGRADING.md](UPGRADING.md)), and the history that
+would have recorded it is the `.git` you just deleted.
 
 **Edit `src/consts.ts` first, before anything else.** It holds everything that is
 true about the site rather than about the system — name, description, canonical
@@ -334,6 +341,11 @@ enforced by the `scope` job. Developers name Build mode explicitly. Before
 handing over, check that the `dev-change` label exists and that branch
 protection requires `scope`, `urls` and `verify`.
 
+**Fill in `EDITING.md` and give it to the client's team.** It is their guide
+to getting a change onto the site, in their words. Every
+`PROJECT: replace` in it is a name only the project knows: where they talk
+to Claude, what the items are, who the developer is.
+
 ---
 
 ## Repo map
@@ -343,9 +355,14 @@ ARCHITECTURE.md          the rules. Law.
 AGENTS.md                the agent operating contract, Build mode then Editing
                          mode (CLAUDE.md symlinks to it)
 .claude/skills/          the Editing-mode skills: update-copy, faq-edit,
-                         new-item, swap-image, new-page, rename-or-remove
+                         new-item, new-post, swap-image, new-page,
+                         rename-or-remove
 src/consts.ts            site identity — the first file a new project edits
 WORKLOG.md               append-only: decisions, reasoning, bugs with root cause
+UPGRADING.md             pulling template changes and dependency upgrades into
+                         a live project
+EDITING.md               for the client's team: how to get a change onto the
+                         site, in their words. A project fills in its names
 TRAPS.md                 traps with no code to sit beside, and where every
                          other one lives
 .nvmrc                   the Node major (24); CI reads it
