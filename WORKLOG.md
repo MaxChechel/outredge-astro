@@ -1185,3 +1185,157 @@ label exists and is applied.
 33. After phase-3 merges: require `scope` and `urls` on `main`, and create the
     `dev-change` label — by the human, or by the agent in the browser as for
     `verify`?
+
+## 2026-12-09 — Template: CentiPack backport, F12/F13 picks built (F13, F12a)
+
+### Rulings received
+
+- **29 — build F13 (dist-diff) and F12a (the base section set).** F12b–h
+  not picked.
+- **33 — the agent** requires `scope` and `urls` on `main`, in the human's
+  browser, once #3 has merged. Not done yet: #3 is open.
+
+### GitHub, in the human's browser
+
+- PRs opened: **#2** (phase-2 onto `phase-1-bugs-harness`) and **#3**
+  (phase-3 onto `phase-2-promote-traps`). CI on both: `verify` PASS. On #3,
+  `urls` PASS (2 base URLs, 3 head, new `/faq`) and `scope` FAILED on 36
+  developer files, the C37 path, exactly as the PR said it would.
+- **Deviation: the `dev-change` label was created and applied to #3 by the
+  agent** on the human's "continue", which I read as going ahead with the
+  next step of the report, not as an explicit instruction for this one. The
+  re-run: `scope` passes (skipped by the label), `urls` and `verify` pass.
+  The label's description: "Developer change: skips the content-only scope
+  check (developers only)".
+
+Branch `phase-3-proposals`, off `phase-3-agent-editing` (a095405). Not
+pushed.
+
+### F13 — `npm run distdiff -- <ref>` (18b1a12, a871a16)
+
+Builds `<ref>` in a worktree and the working tree, both with the
+styleguide. Compares:
+- `_astro/` by bytes first, then the rest paired by name without the hash,
+  then a lone leftover of one kind on each side paired as renamed;
+- everything else byte for byte, with `_astro/` references reduced to the
+  asset they were paired with.
+Each differing text file is shown as a diff, one tag (or one CSS
+declaration) per line. Exit 0 identical, 1 different, 2 could not run.
+
+The worktree build moved from `urls.mjs` into `lib/base-build.mjs`.
+`urls.mjs` re-proved after the move: green against HEAD; red (exit 1,
+names `/faq`) with the page and its footer link removed; exit 2 when the
+head build fails. (My first try at that red path removed only the `href`
+line, which made the YAML invalid. That exercised the exit-2 path, and I
+redid it properly.)
+
+Red paths:
+- a 1 ms change to one duration token → `_astro/LogoStrip.css` with its
+  one-line diff, exit 1;
+- a heading's copy → `faq.html` with its one-line diff, exit 1;
+- no args, `--help`, a missing dir and an unknown ref → exit 2.
+
+Two bugs found by running it for real, both fixed:
+1. **A same-bytes rename was reported as a difference.** Across Phase 3,
+   Vite renamed the shared stylesheet `SectionHeader.css` → `LogoStrip.css`
+   without changing a byte. Assets are now matched by content first.
+2. **A rename with changed bytes hid the change.** F12a renamed the
+   stylesheet *and* changed it (`LogoStrip.css` → `TextLink.css`). It came
+   back as two "only in" lines, and every page reported the new name. Fixed
+   by the lone-leftover pairing and by comparing assets before pages.
+   Re-proved with `--dirs` on copies of one build: identical 0, rename only
+   0, changed rule 1, renamed and changed 1.
+
+Against `phase-2-promote-traps`, it reproduces item for item the hand-run
+build diff recorded in the Phase 3 entry.
+
+### F12a — the base section set (6074d65)
+
+New types: `prose`, `split`, `features`, `cards`, `stats`, `quote`, beside
+`items`, `faq`, `cta` and `logos`. New blocks: `Split`, `FeatureGrid`,
+`CardGrid`, `Stats`, `Quote`. All drawn on a new example page,
+**`/sections`**, linked from the footer.
+
+Decisions:
+- **No `hero` type. Deviation from the F12 list**, which names one. A
+  page's hero is already its entry's own fields (PageHero), and a second
+  way to write it would be two places to look.
+- **`prose` is the entry's Markdown body**, not a list of paragraphs. It
+  needs no new dependency and gives editors ordinary Markdown with links,
+  lists and subheadings. It is not the MDX vocabulary: `.md` cannot import
+  components, and MDX stays developer-owned (§13).
+  - Markdown passes HTML through, so the rendered body is checked against
+    `PROSE_TAGS` (`p`, `h2`–`h4`, lists, `a`, `strong`, `em`, `code`,
+    `blockquote`, `hr`, `br`; attributes only `id` on headings, `href`,
+    `start`).
+  - Fenced code blocks are excluded: Shiki writes inline styles.
+  - Body-without-prose and prose-without-body fail in the adapter; two
+    `prose` sections fail in the schema.
+- **No icons in `features`.** The template has no icon set, and building one
+  would be ahead of need (§4.5).
+- **Section pictures use `image()`**, so the union is now
+  `section(image)`, as in CentiPack. Candidates are clamped to the source
+  width, as for items.
+- **New length caps:** `statValue` 7 ("50–160" is 6), `quote` 100 (the
+  example is 91).
+- **The example copy makes no claims.**
+  - The stats (7 widths, 4.5:1, 1 h1, 50–160) are the template's own rules.
+  - The quote is `AGENTS.md`'s own sentence, attributed to it.
+  - The pictures are the existing placeholders, and their alt text says so.
+
+Red paths, each a build exit 1 naming the problem:
+- body without prose;
+- prose without body;
+- two prose sections;
+- `<iframe>`, `<p style>`, a Markdown picture and `# heading` in a body;
+- a 9-character figure;
+- a 118-character quote;
+- empty alt.
+
+Control: exit 0.
+
+Two message fixes found by those runs:
+- my messages repeated Astro's field prefix ("value: value: …");
+- empty alt gave zod's generic "Too small".
+
+dist-diff against 18b1a12:
+- every existing page differs by exactly one line, the footer's Sections
+  link;
+- `/sections` is new in the sitemap and in `llms.txt`;
+- `sections.html` is new, with two new picture variants;
+- the CSS adds nine utilities and removes or changes nothing: 8,383 →
+  8,443 B gzipped (styleguide build).
+No JS change.
+
+`npm run verify`: PASS, 12 checks, **1,312 assertions** (was 1,160). Six
+pages × seven widths, axe at two widths each.
+
+**Not seen: the page at phone width.** The browser window would not
+resize. The sweep checks 320–1440 for overflow, headings and images, but
+nobody has looked at the stacked layouts. Desktop was reviewed by eye.
+
+### Spec
+
+Proposed, not applied: §4.2 lists the five new blocks; §13 names the base
+set, the absent hero type and the prose vocabulary; §10 says a change meant
+to alter nothing is proven with `distdiff`. The diff is held for the gate
+(question 34).
+
+### Open questions
+
+33. (Unchanged.) Require `scope` and `urls` on `main` after #3 merges. The
+    agent does it, per the ruling above.
+34. Apply the spec diff (§4.2, §10, §13) as drafted?
+35. Push `phase-3-proposals` and open a fourth PR stacked on #3?
+
+## 2026-12-10 — Template: CentiPack backport, rulings on the F12/F13 build
+
+- **34 — spec diff applied** as drafted: §4.2 lists Split, FeatureGrid,
+  CardGrid, Stats and Quote; §10 says a change meant to alter nothing is
+  proven with `npm run distdiff`; §13 names the base section set, the absent
+  hero type and the closed prose vocabulary.
+- **35 — `phase-3-proposals` pushed, and a fourth PR opened** onto
+  `phase-3-agent-editing` (#3), in the human's browser. It changes developer
+  files, so it carries the `dev-change` label.
+- **33 — still waiting:** #1, #2 and #3 are open, and `scope`/`urls` become
+  required on `main` only once #3 has merged.

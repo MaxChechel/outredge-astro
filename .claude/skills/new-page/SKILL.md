@@ -31,6 +31,16 @@ working example to copy the shape of.
      A button at the END of the page is a `cta` section, which needs its own
      `heading`: if the request gave none, that is a question for the owners
      (AGENTS.md, content rules).
+   - **Long-form text is the page's body**: Markdown written below the front
+     matter, shown where a `prose` section stands. A page has one body, so at
+     most one `prose` section. Plain Markdown only — no pictures, no HTML.
+   - **A picture in a `split` or a card** goes in `src/assets/pages/`, with
+     alt text that says what is in it (the swap-image skill).
+   - **`stats` and `quote` are claims.** Every figure and every quotation, and
+     who said it, comes from the site's owners. Never write one to fill a
+     section.
+   - `src/content/pages/sections.md` draws every section type once: copy the
+     shape of the one you need from there.
 4. **Do not invent content** to fill the page. Ask for it.
 5. **Ask whether the page belongs in the menus.** A new page is not added to
    them automatically. If it does, add a link to `nav` or `footer` in

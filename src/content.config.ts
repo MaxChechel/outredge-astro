@@ -3,7 +3,7 @@ import { file, glob } from 'astro/loaders';
 /* Imported from zod directly: astro:content's `z` re-export is deprecated as of
    Astro 7, and a deprecated import is a migration someone else has to do later. */
 import { z } from 'zod';
-import { action, LENGTH_CAPS, section } from './schema/sections';
+import { action, LENGTH_CAPS, section, type SectionType } from './schema/sections';
 
 /**
  * Content collections (§5).
@@ -116,12 +116,23 @@ export const RESERVED_SLUGS = [
 ] as const;
 
 /** Which section types each built-in page draws, and what a new page may use. */
-const SECTIONS_BY_ROUTE: Record<(typeof ROUTES)[number], readonly string[]> = {
+const SECTIONS_BY_ROUTE: Record<(typeof ROUTES)[number], readonly SectionType[]> = {
   home: ['items', 'cta'],
   contact: [],
   '404': [],
 };
-const NEW_PAGE_SECTIONS: readonly string[] = ['items', 'faq', 'cta', 'logos'];
+const NEW_PAGE_SECTIONS: readonly SectionType[] = [
+  'items',
+  'faq',
+  'cta',
+  'logos',
+  'prose',
+  'split',
+  'features',
+  'cards',
+  'stats',
+  'quote',
+];
 
 /** A search-result snippet is useful from 50 characters and cut off past 160. */
 const DESCRIPTION = { min: 50, max: 160 } as const;
@@ -163,7 +174,7 @@ const pageSchema = ({ image }: SchemaContext) =>
       /** true keeps the page out of search results, the sitemap and llms.txt. */
       noindex: z.boolean().default(false),
       /** The bands under the heading, in order. Types: src/schema/sections.ts. */
-      sections: z.array(section).default([]),
+      sections: z.array(section(image)).default([]),
     })
     .strict()
     .superRefine((page, ctx) => {
@@ -180,6 +191,16 @@ const pageSchema = ({ image }: SchemaContext) =>
           code: 'custom',
           path: ['slug'],
           message: `slug "${page.slug}" is reserved: the site already has a page or file at /${page.slug}. Choose another.`,
+        });
+      }
+      /* One body, so one place to draw it. Whether a body exists is known only
+         to the entry, not its data: src/lib/site.ts checks the other half. */
+      const prose = page.sections.flatMap((s, index) => (s.type === 'prose' ? [index] : []));
+      for (const index of prose.slice(1)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['sections', index, 'type'],
+          message: `page "${where}" has more than one "prose" section. Its body is drawn once: keep one, and put the text in it.`,
         });
       }
       const allowed = page.route ? SECTIONS_BY_ROUTE[page.route] : NEW_PAGE_SECTIONS;

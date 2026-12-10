@@ -1,0 +1,29 @@
+---
+/**
+ * One quotation and who said it (§4.2).
+ *
+ * <figure> with <blockquote> and <figcaption>: the attribution is the
+ * caption of the quotation, which is how assistive technology ties the two
+ * together. Set at h3 size with balanced lines; the length is capped
+ * (LENGTH_CAPS.quote) because it is drawn inside the narrow container.
+ *
+ * Not a heading. A quote is not the title of anything, so it adds nothing to
+ * the page's outline.
+ */
+interface Props {
+  quote: string;
+  attribution: string;
+  source?: string;
+}
+
+const { quote, attribution, source } = Astro.props as Props;
+---
+
+<figure class="gap-md flex flex-col">
+  <blockquote class="text-h3 text-primary text-balance">
+    <p>“{quote}”</p>
+  </blockquote>
+  <figcaption class="text-sm text-secondary">
+    <span class="text-primary">{attribution}</span>{source && <>, {source}</>}
+  </figcaption>
+</figure>

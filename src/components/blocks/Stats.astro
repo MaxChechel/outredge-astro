@@ -1,0 +1,31 @@
+---
+/**
+ * Figures in a row (§4.2): a short value set large, and what it counts.
+ *
+ * A description list, because that is what it is — each figure is the value of
+ * the term under it. The term comes first in the document and is drawn second,
+ * with `flex-col-reverse`, so a screen reader hears "Widths swept: 7" and the
+ * page shows the 7 first.
+ *
+ * Two columns on a phone, four from lg. The value is capped in length
+ * (LENGTH_CAPS.statValue) because four of them sit side by side at h2 size.
+ */
+interface Props {
+  stats: readonly { value: string; label: string }[];
+}
+
+const { stats } = Astro.props as Props;
+---
+
+{
+  stats.length > 0 && (
+    <dl class="gap-x-md gap-y-lg grid grid-cols-2 lg:grid-cols-4">
+      {stats.map((s) => (
+        <div class="border-line gap-2xs pt-sm flex flex-col-reverse border-t">
+          <dt class="text-sm text-secondary">{s.label}</dt>
+          <dd class="text-h2 text-primary">{s.value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}

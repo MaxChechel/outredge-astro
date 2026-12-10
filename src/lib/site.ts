@@ -28,6 +28,19 @@ export interface LinkView {
   external: boolean;
 }
 
+/**
+ * A picture, normalised to a plain shape (the same one `ItemImage` is, in
+ * src/lib/items.ts): what an <img> needs, and nothing about where it came from.
+ */
+export interface PictureView {
+  src: string;
+  /** `url 400w, url 800w, …` — every candidate at or below the source's real width. */
+  srcset: string;
+  width: number;
+  height: number;
+  alt: string;
+}
+
 /** A button: `primary` for the first one written, `secondary` after it. */
 export interface ActionView extends LinkView {
   variant: 'primary' | 'secondary';
@@ -45,7 +58,28 @@ export type SectionView =
       primary?: LinkView;
       secondary?: LinkView;
     }
-  | { type: 'logos'; label: string; logos: { name: string; slug: string }[] };
+  | { type: 'logos'; label: string; logos: { name: string; slug: string }[] }
+  | { type: 'prose'; eyebrow?: string; heading?: string; lede?: string; html: string }
+  | {
+      type: 'split';
+      eyebrow?: string;
+      heading: string;
+      lede?: string;
+      body: string[];
+      actions: ActionView[];
+      image: PictureView;
+      imageSide: 'start' | 'end';
+    }
+  | { type: 'features'; eyebrow?: string; heading: string; lede?: string; features: { title: string; body: string }[] }
+  | {
+      type: 'cards';
+      eyebrow?: string;
+      heading: string;
+      lede?: string;
+      cards: { title: string; body: string; image?: PictureView; link?: LinkView }[];
+    }
+  | { type: 'stats'; eyebrow?: string; heading?: string; lede?: string; stats: { value: string; label: string }[] }
+  | { type: 'quote'; quote: string; attribution: string; source?: string };
 
 export interface PageView {
   path: string;
@@ -98,7 +132,76 @@ const toActions = (actions: readonly { label: string; href: string }[]): ActionV
     routed(a) ? [{ ...toLink(a), variant: i === 0 ? ('primary' as const) : ('secondary' as const) }] : [],
   );
 
-async function toSection(s: SectionInput): Promise<SectionView> {
+/**
+ * A picture's candidates, clamped to the source's REAL width: Astro will not
+ * upscale, but `getImage()` still reports the width asked for, so an unclamped
+ * candidate names a file smaller than it claims (src/lib/items.ts, same rule).
+ */
+async function toPicture(p: { src: ImageMetadata; alt: string }, widths: readonly number[]): Promise<PictureView> {
+  const candidates = widths.filter((w) => w < p.src.width);
+  candidates.push(Math.min(Math.max(...widths), p.src.width));
+  const fallback = candidates[Math.floor((candidates.length - 1) / 2)];
+  const image = await getImage({ src: p.src, format: 'webp', width: fallback, widths: candidates });
+  return {
+    src: image.src,
+    srcset: image.srcSet.attribute,
+    width: fallback,
+    height: Math.round((fallback * p.src.height) / p.src.width),
+    alt: p.alt,
+  };
+}
+
+/** A split's picture is up to half the 82rem container; a card's, a third of it. */
+const SPLIT_WIDTHS = [480, 800, 1200];
+const CARD_WIDTHS = [400, 800, 1200];
+
+/**
+ * THE PROSE VOCABULARY, CLOSED. What Markdown makes of a page body, and nothing
+ * else: a tag or an attribute outside this list fails the build, naming it.
+ * Markdown passes HTML written into it straight through, so without this a
+ * body could carry an <iframe>, an inline style or a second <h1>, and none of
+ * the section types would know. A picture goes in a `split` or `cards` section;
+ * a fenced code block is not here because its highlighter writes inline styles.
+ */
+const PROSE_TAGS: Record<string, readonly string[]> = {
+  p: [],
+  h2: ['id'],
+  h3: ['id'],
+  h4: ['id'],
+  ul: [],
+  ol: ['start'],
+  li: [],
+  a: ['href'],
+  strong: [],
+  em: [],
+  code: [],
+  blockquote: [],
+  hr: [],
+  br: [],
+};
+
+function proseHtml(entry: PageEntry): string {
+  const where = entry.data.route ?? entry.data.slug;
+  const html = entry.rendered?.html ?? '';
+  for (const m of html.matchAll(/<([a-zA-Z][\w-]*)((?:\s+[^\s=>]+(?:="[^"]*")?)*)\s*\/?>/g)) {
+    const [, tag, attrs] = m;
+    const allowed = PROSE_TAGS[tag.toLowerCase()];
+    if (!allowed) {
+      throw new Error(
+        `pages: "${where}" body has a <${tag}>. A page body is plain Markdown — paragraphs, ## and ### subheadings, ` +
+          'lists, links, bold, italic, quotes, inline code. A picture goes in a `split` or `cards` section; anything else needs a developer.',
+      );
+    }
+    for (const [, name] of attrs.matchAll(/\s+([^\s=>]+)/g)) {
+      if (!allowed.includes(name)) {
+        throw new Error(`pages: "${where}" body has a <${tag} ${name}=…>. HTML attributes are not part of a page body: write plain Markdown.`);
+      }
+    }
+  }
+  return html;
+}
+
+async function toSection(s: SectionInput, entry: PageEntry): Promise<SectionView> {
   switch (s.type) {
     case 'items':
       return { ...s, items: await getItems() };
@@ -110,6 +213,32 @@ async function toSection(s: SectionInput): Promise<SectionView> {
     }
     case 'logos':
       return s;
+    case 'prose':
+      return { ...s, html: proseHtml(entry) };
+    case 'split':
+      return {
+        ...s,
+        actions: toActions(s.actions),
+        image: await toPicture(s.image, SPLIT_WIDTHS),
+      };
+    case 'features':
+      return s;
+    case 'cards':
+      return {
+        ...s,
+        cards: await Promise.all(
+          s.cards.map(async (c) => ({
+            title: c.title,
+            body: c.body,
+            image: c.image && (await toPicture(c.image, CARD_WIDTHS)),
+            link: c.link && routed(c.link) ? toLink(c.link) : undefined,
+          })),
+        ),
+      };
+    case 'stats':
+      return s;
+    case 'quote':
+      return s;
     default: {
       const unhandled: never = s;
       throw new Error(`site.ts: no view for section ${JSON.stringify(unhandled)}`);
@@ -120,7 +249,20 @@ async function toSection(s: SectionInput): Promise<SectionView> {
 /** The share picture's size, as og:image:width/height declare it. */
 const OG = { width: 1200, height: 630 } as const;
 
-async function toView(page: PageData): Promise<PageView> {
+async function toView(entry: PageEntry): Promise<PageView> {
+  const page = entry.data;
+  /* A BODY SHOWS ONLY WHERE A `prose` SECTION IS, so a body with nowhere to go
+     is an error, not text that silently never appears. (More than one `prose`
+     section is the schema's to refuse.) */
+  const hasBody = Boolean(entry.body?.trim());
+  const hasProse = page.sections.some((s) => s.type === 'prose');
+  if (hasBody !== hasProse) {
+    throw new Error(
+      hasBody
+        ? `pages: "${page.route ?? page.slug}" has text below its front matter and no "prose" section to show it. Add \`- type: prose\` to sections where the text belongs.`
+        : `pages: "${page.route ?? page.slug}" has a "prose" section and no text below its front matter for it to show.`,
+    );
+  }
   /* TOO SMALL IS AN ERROR, AND IT IS CAUGHT HERE, NOT IN THE SCHEMA: when the
      schema runs, `image()` is still a placeholder string ("__ASTRO_IMAGE_…") —
      its size is filled in afterwards — so a refine there sees no width and
@@ -146,7 +288,7 @@ async function toView(page: PageData): Promise<PageView> {
     actions: toActions(page.actions),
     ogImage: og?.src,
     noindex: page.noindex,
-    sections: await Promise.all(page.sections.map(toSection)),
+    sections: await Promise.all(page.sections.map((s) => toSection(s, entry))),
   };
 }
 
@@ -154,13 +296,13 @@ async function toView(page: PageData): Promise<PageView> {
 export async function getPage(route: Route): Promise<PageView> {
   const entry = (await pageEntries()).find((e) => e.data.route === route);
   if (!entry) throw new Error(`pages: no entry for "${route}"`);
-  return toView(entry.data);
+  return toView(entry);
 }
 
 /** Every page added as content (a `slug` entry), for src/pages/[slug].astro. */
 export async function getNewPages(): Promise<PageView[]> {
   const all = (await pageEntries()).filter((e) => e.data.slug);
-  return Promise.all(all.map((e) => toView(e.data)));
+  return Promise.all(all.map(toView));
 }
 
 /** Every page entry's path, label and noindex flag — cheap, no images. */

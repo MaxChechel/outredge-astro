@@ -13,7 +13,8 @@ component or a page template; if you think it is, it is a developer change.
 1. **Find the entry that owns the words.** Search for a distinctive phrase:
    `grep -rn "phrase" src/content/`. A request names a page as a visitor sees
    it — match its `label` or `heading`, not its file name. A page's words are in `pages/` (the hero
-   is the entry's own fields, then its `sections`), the cards are in `items/`,
+   is the entry's own fields, then its `sections`; long-form text is the
+   Markdown below the front matter, drawn by its `prose` section), the cards are in `items/`,
    and words every page shares — the skip link, the menu labels, the menus
    themselves — are in `site/site.md`.
 2. **Read the comment above that field** in `src/content.config.ts` (section

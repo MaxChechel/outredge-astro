@@ -46,6 +46,8 @@ footer:
     label: Styleguide
   - href: /faq
     label: Questions
+  - href: /sections
+    label: Sections
   - href: /contact
     label: Contact
 ---

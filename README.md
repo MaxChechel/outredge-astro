@@ -73,6 +73,13 @@ compare the PR with its base rather than with itself:
 | `edit-scope.mjs <base>` | a content PR touches only content: `.md`/`.yaml` under `src/content/` and pictures in the named folders under `src/assets/` — never an `.mdx`, a component or a script. Skipped by the `dev-change` label |
 | `urls.mjs <base>` | no URL the base branch published has disappeared without a redirect, comparing the two builds' sitemaps. Not skippable |
 
+One more compares two builds, and is run by hand rather than by CI, because a
+difference it reports is not automatically wrong:
+
+| tool | what it reports |
+| --- | --- |
+| `npm run distdiff -- <ref>` | every way the working tree's build differs from `<ref>`'s: files outside `_astro/` byte for byte, `_astro/` assets by content (a renamed chunk with the same bytes is not a difference; a changed rule behind an unchanged name is), and each differing page as a tag-per-line diff. Exit 0 identical, 1 different. Run it on every refactor, dependency bump and template upgrade: a change meant to alter nothing must come back identical, and every difference a change does make is either a bug or a decision you record |
+
 **Every check reports its own executed count, and a check reporting zero fails
 the run even with zero failures.** A verification that cannot say how much it
 verified has not verified anything — this system has shipped a green result from
@@ -242,7 +249,15 @@ of those do not compile, which is deliberate.
 entry in `src/content/pages/` through `src/lib/site.ts`, and draws them with
 `PageHero` and `SectionStack`; the menus and shared labels are
 `src/content/site/site.md`. A page file says how a page is put together, never
-what it says. A page that needs a new kind of section gets a type in
+what it says.
+
+The base section set is items, faq, cta, logos, prose, split, features, cards,
+stats and quote; `/sections` (`src/content/pages/sections.md`) draws each one,
+so the harness sweeps all of them. There is no hero type: a page's hero is its
+entry's own fields. A `prose` section draws the entry's Markdown body, checked
+against a closed list of tags in `src/lib/site.ts` (`PROSE_TAGS`). The example
+pages, `/faq` and `/sections`, describe the template; a client project replaces
+them. A page that needs a new kind of section gets a type in
 `src/schema/sections.ts` (`projectSections`), a branch in `SectionStack.astro`
 and a line in the page's allowlist — `astro check` fails until the branch
 exists.
@@ -374,7 +389,8 @@ functions/api/           Cloudflare Pages Functions
 public/_headers          security + cache policy
 scripts/verify/          the §9 harness. Part of the repo, never a scratch
                          script in /tmp — that rule is paid for. edit-scope.mjs
-                         and urls.mjs are the CI-only PR checks.
+                         and urls.mjs are the CI-only PR checks; distdiff.mjs
+                         compares two builds by hand.
 scripts/springs/         generates the linear() spring easings
 scripts/*.py             font subsetting, poster grabbing, video staging
 ```
