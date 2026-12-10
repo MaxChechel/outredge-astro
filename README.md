@@ -357,6 +357,29 @@ to getting a change onto the site, in their words. Every
 `PROJECT: replace` in it is a name only the project knows: where they talk
 to Claude, what the items are, who the developer is.
 
+**Hide the section gallery.** In `src/content/pages/sections.md` set
+`noindex: true`, and take `/sections` out of `site.md`'s menus. The robots
+tag then says noindex and the sitemap and `llms.txt` leave it out. Keep the
+page reachable: it is the client team's catalogue of what they can compose,
+and where every new section type is reviewed. **Do not block it in
+`robots.txt`.** A blocked page is never crawled, so the noindex is never
+read, and a linked URL can still be indexed.
+
+**Check the protection is real, and write the answers in the project's
+WORKLOG:**
+- Who owns the repo: the client's organisation or ours.
+- Its GitHub plan.
+- Whether branch protection and required code-owner reviews are actually
+  enforced. On a **private repo on GitHub Free they are not**: the rules can
+  exist on paper and enforce nothing. That needs Pro, Team or Enterprise, or
+  a public repo.
+- Who the code owner is.
+
+A PR cannot be approved by its own author. The client's own Claude pushes as
+the client, so a code owner on our side can approve. Where we push, we
+push as a bot identity (a GitHub App), never as the code owner's own
+account.
+
 **Write `src/content/brand/brand.md` with the people who own the site.**
 Editing mode reads it before writing any words: how the site sounds, the
 terms it uses and avoids, and what its pictures show. The template's copy

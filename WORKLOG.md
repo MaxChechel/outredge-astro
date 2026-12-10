@@ -1791,3 +1791,41 @@ looked at in `npm run shots` output at 390 and 1280.
     handover (README), and keep it public in the template as its demo?
 48. Push `phase-5-editing`, open a PR with `dev-change`, and merge when
     green?
+
+## 2026-12-10 — Template: Phase 5 rulings (questions 44–48)
+
+- **44 — apply §13, with two conditions.**
+  - Each rule folded into an existing check (the import limit, no
+    inline `style`, length caps) still demonstrates its own red path.
+    "The count stays at 13" must not mean rules nobody has seen fail.
+  - The import limit is an explicit **allowlist** (base components,
+    tokens, schema helpers), never a denylist, which leaks the first
+    time a folder is added.
+
+  `ClientLogo` is listed as the **only** exception to the inline-style
+  ban, so the next one has to argue its case.
+- **45 — caps on short fields in fixed layouts, not on every field.**
+  - Capped: headings, card titles, button and nav labels, quote
+    attributions.
+  - Uncapped, or under a generous ceiling: long text (bodies, FAQ
+    answers, prose).
+  - Editing mode's "everything else has no limit" line changes in the
+    same PR.
+- **46 — (a), a bot identity.** A GitHub App is preferred to a second
+  user. In client repos the client's Claude pushes as the client, so a
+  code owner on our side can approve. **Branch protection and required
+  code-owner reviews on a private repo need a paid plan.** On GitHub Free
+  they exist on paper and enforce nothing. The handover now records the
+  repo's owner, plan, code owner, and whether the rules are enforced.
+  Setting up the App is a human step.
+- **47 — hide `/sections` in client projects:** `noindex: true`, out of
+  the sitemap and the menus, still reachable, and **not** blocked in
+  `robots.txt`. A blocked page's noindex is never read. The template
+  keeps it public as its demo. Both are now in the README handover.
+- **48 — push `phase-5-editing` and merge it as its own PR when green,**
+  after the human has looked at one `npm run shots` output. §13 goes in a
+  separate spec PR, and Section mode is built on top of it.
+
+Noted for later, outside this repo: outredge.com's `brand.md` should be
+generated from the `outredge-brand` repo rather than kept by hand, or
+there will be two sources.
