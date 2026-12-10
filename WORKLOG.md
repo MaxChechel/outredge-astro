@@ -2000,3 +2000,14 @@ for the human.
     enhancement?
 53. Commit, push `phase-6-section-mode`, and open a PR labelled
     `dev-change`, then merge when green?
+
+## 2026-12-10 — Template: Phase 6 gate rulings (questions 49–53)
+
+Yes to all:
+
+- **49:** the §9 spec changes ship in this PR.
+- **50:** built-in pages keep their designed section lists. Adding a
+  project type to one is a developer change.
+- **51:** `steps` stays in the template as the worked example.
+- **52:** `text-wrap-style` is accepted as progressive enhancement.
+- **53:** push, open the PR with `dev-change`, and merge when green.
