@@ -15,30 +15,22 @@
  * after a deploy (`curl -sI <origin>/no-such-page` → 404) — a launch checklist
  * item in README.md.
  *
- * PROJECT: keep it. Change the copy and the second link to suit; the page has to
- * exist whatever it says.
+ * THE WORDS ARE CONTENT (src/content/pages/404.md); the noindex is not. A page
+ * that answers a missing URL is never one to index, whatever its entry says, so
+ * it is forced here rather than left to a field an edit could drop.
+ *
+ * PROJECT: keep it. Change the copy and the buttons in its entry; the page has
+ * to exist whatever it says.
  */
 import BaseLayout from '../components/shells/BaseLayout.astro';
-import Section from '../components/Section.astro';
-import SectionHeader from '../components/blocks/SectionHeader.astro';
-import Button from '../components/atoms/Button.astro';
-import { SITE } from '../consts';
+import PageHero from '../components/PageHero.astro';
+import SectionStack from '../components/SectionStack.astro';
+import { getPage } from '../lib/site';
+
+const page = await getPage('404');
 ---
 
-<BaseLayout title={`Page not found — ${SITE.name}`} description="This page does not exist." noindex>
-  <Section spaceTop="nav" spaceBottom="lg" width="narrow">
-    <div class="gap-lg flex flex-col items-start">
-      <SectionHeader
-        eyebrow="404"
-        heading="Page not found"
-        headingLevel="h1"
-        size="h1"
-        lede="The page you were looking for has moved or does not exist."
-      />
-      <div class="gap-sm flex flex-wrap">
-        <Button href="/" variant="primary">Back to home</Button>
-        <Button href={SITE.contactHref} variant="secondary">Contact</Button>
-      </div>
-    </div>
-  </Section>
+<BaseLayout title={page.title} description={page.description} ogImage={page.ogImage} noindex>
+  <PageHero page={page} width="narrow" />
+  <SectionStack sections={page.sections} />
 </BaseLayout>

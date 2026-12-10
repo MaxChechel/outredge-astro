@@ -1,0 +1,56 @@
+---
+/**
+ * A page's opening Section, drawn from its content entry (§4.4, §5).
+ *
+ * The hero is the page entry's own fields — eyebrow, heading, lede, actions —
+ * and it is the page's ONE h1. Home, every page added as content
+ * (src/pages/[slug].astro) and 404 draw it here; Contact composes its own,
+ * because its form sits inside the opening section.
+ *
+ * Buttons come from the adapter already filtered to routes this build emits,
+ * and already told which is primary (src/lib/site.ts, `toActions`).
+ */
+import Section, { type SectionWidth } from './Section.astro';
+import SectionHeader from './blocks/SectionHeader.astro';
+import Button from './atoms/Button.astro';
+import type { PageView } from '../lib/site';
+
+interface Props {
+  page: PageView;
+  /** `narrow` for a page that is only its hero (404). */
+  width?: SectionWidth;
+  /** Puts the lede in a second column from md up. */
+  split?: boolean;
+}
+
+const { page, width, split = false } = Astro.props as Props;
+---
+
+<Section spaceTop="nav" spaceBottom="lg" width={width}>
+  <div class="gap-lg flex flex-col items-start">
+    <SectionHeader
+      eyebrow={page.eyebrow}
+      heading={page.heading}
+      headingLevel="h1"
+      size="h1"
+      lede={page.lede}
+      split={split}
+    />
+    {
+      page.actions.length > 0 && (
+        <div class="gap-sm flex flex-wrap">
+          {page.actions.map((action) => (
+            <Button
+              href={action.href}
+              variant={action.variant}
+              icon={action.variant === 'primary' ? 'arrow' : undefined}
+              external={action.external}
+            >
+              {action.label}
+            </Button>
+          ))}
+        </div>
+      )
+    }
+  </div>
+</Section>

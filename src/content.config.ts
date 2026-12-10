@@ -1,8 +1,9 @@
 import { defineCollection, type SchemaContext } from 'astro:content';
-import { glob } from 'astro/loaders';
+import { file, glob } from 'astro/loaders';
 /* Imported from zod directly: astro:content's `z` re-export is deprecated as of
    Astro 7, and a deprecated import is a migration someone else has to do later. */
 import { z } from 'zod';
+import { action, LENGTH_CAPS, section, type SectionType } from './schema/sections';
 
 /**
  * Content collections (§5).
@@ -62,9 +63,269 @@ const itemSchema = ({ image }: SchemaContext) =>
 /** What an `items` entry's `data` really is — see above. */
 export type ItemData = z.infer<ReturnType<typeof itemSchema>>;
 
+/**
+ * THE ENTRY ID IS THE FILE PATH, never the `slug` field. glob()'s default id is
+ * the frontmatter `slug` when there is one, and two entries with one id do not
+ * fail: one REPLACES the other, and the build exits 0 with a page or a card
+ * fewer. When the two files differ the loader logs a `[WARN]` (verify's `build
+ * warnings` fails on it); when one is a copy of the other — the commonest way to
+ * start a new page — it says nothing at all (measured: its digest check returns
+ * before the warning). Either way every duplicate-slug check downstream
+ * (items.ts, site.ts) sees ONE entry and passes; the items check could never
+ * fire before this. Keyed by path, both files survive the loader and the adapter
+ * fails the build naming both.
+ */
+const idFromPath = ({ entry }: { entry: string }): string => entry.replace(/\.mdx?$/, '');
+
 const items = defineCollection({
-  loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/items' }),
+  loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/items', generateId: idFromPath }),
   schema: itemSchema,
 });
 
-export const collections = { items };
+/* ==========================================================================
+   THE EDITABLE LAYER — pages, the site entry, redirects (ARCHITECTURE.md,
+   "Agent editing"). Every word a visitor reads on a page lives in one of these
+   files, and the comment above each field says what it is and where it shows.
+   ========================================================================== */
+
+/** The built-in pages, each drawn by its own file in src/pages/. */
+const ROUTES = ['home', 'contact', '404'] as const;
+
+/**
+ * URLs a new page may not take, because the system already answers them: the
+ * built-in pages, the styleguide (dev and styleguide builds), and every file
+ * the build writes at its root. A slug here would fail to build or quietly lose
+ * to the system's own route.
+ */
+export const RESERVED_SLUGS = [
+  'index',
+  'home',
+  'contact',
+  '404',
+  'styleguide',
+  'api',
+  'robots.txt',
+  'sitemap.xml',
+  'llms.txt',
+  'favicon.ico',
+  'favicon.svg',
+  'apple-touch-icon.png',
+  '_astro',
+  '_headers',
+  '_redirects',
+] as const;
+
+/** Which section types each built-in page draws, and what a new page may use. */
+const SECTIONS_BY_ROUTE: Record<(typeof ROUTES)[number], readonly SectionType[]> = {
+  home: ['items', 'cta'],
+  contact: [],
+  '404': [],
+};
+const NEW_PAGE_SECTIONS: readonly SectionType[] = [
+  'items',
+  'faq',
+  'cta',
+  'logos',
+  'prose',
+  'split',
+  'features',
+  'cards',
+  'stats',
+  'quote',
+];
+
+/** A search-result snippet is useful from 50 characters and cut off past 160. */
+const DESCRIPTION = { min: 50, max: 160 } as const;
+
+const pageSchema = ({ image }: SchemaContext) =>
+  z
+    .object({
+      /** One of the built-in pages. Do not change it, and do not use it on a new page. */
+      route: z.enum(ROUTES).optional(),
+      /**
+       * A NEW page's URL: /<slug>. Lower case, words joined by hyphens, and not
+       * one of RESERVED_SLUGS. Changing it on a live page changes its URL: add a
+       * redirect from the old one (src/content/redirects.yaml) in the same change.
+       */
+      slug: z
+        .string()
+        .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'slug: lower case letters, digits and single hyphens, e.g. "pricing-guide".')
+        .optional(),
+      /** The browser tab and the headline of a search result. */
+      title: z.string(),
+      /** The snippet under the headline in a search result: 50 to 160 characters, written for the page. */
+      description: z.string(),
+      /** The page's short name: its entry in llms.txt. "Home", "Contact". */
+      label: z.string(),
+      /** The small line above the page's heading. */
+      eyebrow: z.string().optional(),
+      /** The page's H1. */
+      heading: z.string(),
+      /** The paragraph beside or under the H1. */
+      lede: z.string().optional(),
+      /** Buttons under the heading, in order: the first is the primary one. At most two. */
+      actions: z.array(action).max(2).default([]),
+      /**
+       * The picture shown when the page is shared. Cropped to 1200 × 630, so it
+       * must be at least that big (checked in src/lib/site.ts, where the
+       * picture's size is known). Leave out for none.
+       */
+      ogImage: image().optional(),
+      /** true keeps the page out of search results, the sitemap and llms.txt. */
+      noindex: z.boolean().default(false),
+      /** The bands under the heading, in order. Types: src/schema/sections.ts. */
+      sections: z.array(section(image)).default([]),
+    })
+    .strict()
+    .superRefine((page, ctx) => {
+      const where = page.route ?? page.slug ?? '(no route or slug)';
+      if (Boolean(page.route) === Boolean(page.slug)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['route'],
+          message: `page "${where}": give exactly one of \`route\` (a built-in page) or \`slug\` (a new page).`,
+        });
+      }
+      if (page.slug && (RESERVED_SLUGS as readonly string[]).includes(page.slug)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['slug'],
+          message: `slug "${page.slug}" is reserved: the site already has a page or file at /${page.slug}. Choose another.`,
+        });
+      }
+      /* One body, so one place to draw it. Whether a body exists is known only
+         to the entry, not its data: src/lib/site.ts checks the other half. */
+      const prose = page.sections.flatMap((s, index) => (s.type === 'prose' ? [index] : []));
+      for (const index of prose.slice(1)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['sections', index, 'type'],
+          message: `page "${where}" has more than one "prose" section. Its body is drawn once: keep one, and put the text in it.`,
+        });
+      }
+      const allowed = page.route ? SECTIONS_BY_ROUTE[page.route] : NEW_PAGE_SECTIONS;
+      page.sections.forEach((s, index) => {
+        if (!allowed.includes(s.type)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['sections', index, 'type'],
+            message:
+              `page "${where}" cannot use a "${s.type}" section. It can use: ${allowed.join(', ') || 'none'}. ` +
+              'A new kind of section is a developer change.',
+          });
+        }
+      });
+      const { length } = page.description;
+      if (length < DESCRIPTION.min || length > DESCRIPTION.max) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['description'],
+          message:
+            `page "${where}": description is ${length} characters; write ${DESCRIPTION.min} to ${DESCRIPTION.max}. ` +
+            (length < DESCRIPTION.min ? 'Shorter is not useful in a search result.' : 'Search results cut it off mid-sentence.'),
+        });
+      }
+      const cap = (field: 'heading' | 'lede', max: number) => {
+        const value = page[field];
+        if (value && value.length > max) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [field],
+            message: `page "${where}": ${field} is ${value.length} characters; the layout is drawn for at most ${max} (LENGTH_CAPS in src/schema/sections.ts).`,
+          });
+        }
+      };
+      if (page.route === 'home') {
+        cap('heading', LENGTH_CAPS.homeHeading);
+        cap('lede', LENGTH_CAPS.homeLede);
+      }
+    });
+
+/** What a page entry's `data` really is (see the note above `itemSchema`). */
+export type PageData = z.infer<ReturnType<typeof pageSchema>>;
+
+/** Only .md: a Markdown file cannot import a component; MDX can (§4.5). */
+const pages = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/pages', generateId: idFromPath }),
+  schema: pageSchema,
+});
+
+/** A link in a hand-made menu. A path on this site is checked against the build. */
+const menuLink = z
+  .object({
+    label: z.string(),
+    href: z.string().regex(/^(\/|https?:\/\/|mailto:)/, 'href: start with "/" for a page on this site, or a full https:// URL.'),
+    /** A line under the label, where the menu has room for one (the desktop panel). */
+    description: z.string().optional(),
+  })
+  .strict();
+
+/**
+ * SITE: the words every page shares, and the menus. One entry,
+ * src/content/site/site.md.
+ *
+ * A menu entry is a link, or a group (a label and columns of links) that opens
+ * as a panel. A link to the styleguide shows only in the builds that have it.
+ */
+const siteSchema = z
+  .object({
+    labels: z
+      .object({
+        /** The first thing a keyboard reaches on every page. */
+        skipLink: z.string(),
+        /** The phone menu's button, for a screen reader. */
+        menu: z.string(),
+        /** The button at the end of the header that goes to the contact page. */
+        contact: z.string(),
+      })
+      .strict(),
+    /** The header's menu, in order. */
+    nav: z.array(
+      z.union([
+        menuLink,
+        z
+          .object({
+            label: z.string(),
+            columns: z.array(z.object({ title: z.string(), links: z.array(menuLink).min(1) }).strict()).min(1),
+          })
+          .strict(),
+      ]),
+    ),
+    /** The footer's links, in order. */
+    footer: z.array(menuLink),
+  })
+  .strict();
+
+export type SiteData = z.infer<typeof siteSchema>;
+
+const site = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/site' }),
+  schema: siteSchema,
+});
+
+/**
+ * REDIRECTS: src/content/redirects.yaml. Each key is an OLD path; its value says
+ * where it goes now. The build writes them to the host's `_redirects`
+ * (src/pages/[redirects].ts). A change that removes a URL — a renamed slug, a
+ * deleted page — adds one here in the same change, pointing at the nearest
+ * useful page; CI's `urls` job fails the change otherwise.
+ */
+const redirectSchema = z
+  .object({
+    /** Where the old path goes: a path on this site. */
+    to: z.string().regex(/^\//, 'to: a path on this site, starting with "/".'),
+    /** 301 (moved for good) unless there is a reason for anything else. */
+    status: z.union([z.literal(301), z.literal(302)]).default(301),
+    /** Why it exists, for whoever reads this next. */
+    reason: z.string(),
+  })
+  .strict();
+
+export type RedirectData = z.infer<typeof redirectSchema>;
+
+const redirects = defineCollection({
+  loader: file('src/content/redirects.yaml'),
+  schema: redirectSchema,
+});
+
+export const collections = { items, pages, site, redirects };

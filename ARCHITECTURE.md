@@ -379,7 +379,11 @@ Composed pieces, still context-free:
 `SectionHeader` (eyebrow + heading + lede — the editorial slot, rendered at
 `--text-large`; heading level as prop),
 `Faq`/accordion (native `<details>` first), `CtaBanner`, `LogoStrip` (label + row
-of `ClientLogo` marks).
+of `ClientLogo` marks), `Split` (words beside a picture; the words first in the
+document whichever side the picture is drawn), `FeatureGrid` (titled points
+separated by a rule, not boxed), `CardGrid` (cards written on the page — an
+instantiation of the card pattern below), `Stats` (a description list of
+figures) and `Quote` (`figure` + `blockquote` + `figcaption`).
 
 **Card is a pattern, not a component.** There is no generic `Card` shell and no
 card *family* in the base kit. The recipe is:
@@ -567,11 +571,24 @@ missing required slot **fails the build**.
     schema's own inferred type** (`z.infer` of a named schema, exported beside
     it): Astro's generated `CollectionEntry<'x'>['data']` is `any` here, so an
     adapter annotated with it is annotated with nothing.
+  - **The entry id is the file path.** `glob()` takes a frontmatter `slug` as
+    the id by default, and two entries on one id do not fail: one replaces the
+    other, with a warning only if the files differ. Every `glob()` passes
+    `generateId` from the path, so a duplicate reaches the adapter and fails
+    the build by name.
+- **Every editorial string is content** (13): a page's words, the order of its
+  sections, the menus and the shared labels live in `src/content/`, read through
+  `src/lib/site.ts`. A page file says how a page is put together, never what it
+  says. Two things stay in code on purpose: a form's fields (the endpoint's
+  contract) and the site's identity (`src/consts.ts`).
 - **One source per list.** Work items, testimonials, nav links live in exactly
   one collection or typed module; derived views (a featured reel) filter/merge —
   never a second hardcoded list. (Second lists are how orphans happen.) Pages
   too: `sitemap.xml` and `llms.txt` read one route list, `src/lib/routes.ts`,
-  derived from the routes that exist.
+  derived from the routes that exist and the pages added as content. **One
+  noindex rule** (`isNoindexedPath`): a path is noindexed when `SITE.noindex`
+  or its page entry says so, and the robots tag, the sitemap and `llms.txt` all
+  ask it.
 - Assets named by content slug, kebab-case; rename mapping recorded on migration.
 
 ## 6. JavaScript rules
@@ -581,6 +598,11 @@ missing required slot **fails the build**.
 - Real behavior → one shared vanilla module per behavior, loaded once per page,
   owning all instances (single observer / delegation). No per-instance scripts,
   no framework islands for DOM sprinkles. Gzipped size recorded.
+- **The block owns its script.** A behaviour is imported by the component that
+  needs it, never by the page that uses that component today: then it loads
+  wherever the block renders and nowhere else, and a page added as content
+  cannot get the markup without the behaviour. A page imports a module only
+  for markup that is the page's own (the contact form), and says why.
 - `const`/`let`, vanilla DOM. No jQuery, no GSAP by default, no smooth-scroll
   runtime. Reveals via the native scroll-reveal module, `src/scripts/reveal.ts`
   (see 12.2), loaded only on pages with a revealed Section.
@@ -607,7 +629,11 @@ missing required slot **fails the build**.
 - **Cloudflare Pages.** Extensionless URLs native with `build.format: 'file'`
   — a fact about Pages, which maps `/x` to `x.html`; another host needs its own
   setting for it (Vercel: `cleanUrls`). `_headers` (security + immutable
-  `_astro`) and `_redirects` in repo. Old URLs 301, never 404.
+  `_astro`) in repo. Old URLs 301, never 404: **redirects are content**,
+  `src/content/redirects.yaml`, written to `_redirects` at build, so the change
+  that renames a page carries its own redirect. `{}` is the one spelling of
+  none. A file that fails to parse must not build as an empty one: the rules
+  written are matched against the rules loaded.
 - **Crawler files are generated, never written out**: `robots.txt`,
   `sitemap.xml` and `llms.txt` (llmstxt.org — an H1, a summary, sections of
   links) are routes reading `src/consts.ts` and the one route list. Every link
@@ -634,8 +660,9 @@ missing required slot **fails the build**.
   heading skips — automated.
 - **The swept page list covers the build.** Every static page the build emits is
   in the rendered checks' page list, and every dynamic route family has at least
-  one member there — one per distinct shape it renders. A page nothing sweeps is
-  a page nothing verifies.
+  one member there — one per distinct shape it renders. Pages added as content
+  are each their own shape: every one is swept, read into the list from the
+  content itself. A page nothing sweeps is a page nothing verifies.
 - Every image: dimensions + alt; zero broken refs.
 - **Visibility-filtered overflow.** The offender list must skip elements that
   fail `checkVisibility()`. A closed `<details>` keeps its last laid-out
@@ -659,6 +686,12 @@ missing required slot **fails the build**.
   bar offer the same destinations. They render one data source through different
   markup, and nothing else pairs them.
 - JS census of `dist/`, each byte justified.
+- **Classes and rules match, both ways.** Every class in built markup resolves
+  to a rule in built CSS; and every class the built CSS targets is used by some
+  shipped build's markup or set by a shipped script. Tailwind's scanner reads
+  source as text, so a utility named in a comment ships its rule; residue that
+  cannot be avoided is declared by exact name, and a declaration that stops
+  being needed fails as stale.
 - **Token contrast matrix** — the contrast ratio of every text token on every
   background token in every theme (currently 3 × 3 × 2 = 18 pairs), computed
   **from the built CSS custom property values**. Any pair below 4.5:1 fails the
@@ -670,11 +703,13 @@ missing required slot **fails the build**.
   every themed region; and every token a theme declares must also exist at
   `:root`, or it is undefined wherever no theme is set. The matrix resolves per
   theme and cannot see either.
-- **Every build finishes without a warning** — the styleguide build and both
-  production-shaped builds. A build that exits 0 can still have thrown work away:
-  the CSS minifier drops a rule it cannot parse, the glob loader drops a duplicate
-  entry, and each says so only in a warning. (The one exclusion is Node's own
-  type-stripping notice, which is about the runtime, not the build.)
+- **Every build finishes without a warning or a logged error** — the styleguide
+  build and both production-shaped builds. A build that exits 0 can still have
+  thrown work away: the CSS minifier drops a rule it cannot parse, the glob
+  loader drops a duplicate entry, the file loader logs a YAML error and carries
+  on (locally, on stale cached data), and each says so only in the log. (The one
+  exclusion is Node's own type-stripping notice, which is about the runtime, not
+  the build.)
 - `astro check` clean; axe-core (wcag2a/aa/21aa/22aa + best-practice) 0
   violations.
 - **Contract assertions** against the built HTML for rules the compiler cannot
@@ -689,6 +724,12 @@ missing required slot **fails the build**.
     A third party is declared with every directive it needs;
   - `llms.txt` is well-formed, and every link in it is absolute on the
     canonical origin, emitted by the build, and not noindexed;
+  - the sitemap lists every built page that is not noindexed (404 aside) and
+    nothing else;
+  - every redirect's target is built, and no source is listed twice, redirected
+    onward (a chain or a loop) or a live page;
+  - every behaviour module is imported by a component, or by a page that
+    declares why;
   - **no comments in anything served** — markup, CSS (legal comments included),
     JS, SVG, XML, robots.txt (`#` lines), and llms.txt, which is Markdown, so
     its `#` lines are headings and its comments are `<!-- -->`. Source is commented freely; `.astro` templates use
@@ -715,6 +756,10 @@ missing required slot **fails the build**.
   inside a dark region, and no element wearing an interactive ARIA role a native
   element already provides. axe cannot press Tab; this is the half it does not
   cover.
+- **Third-party widgets fit their column**, measured in pixels on the
+  configured build at every width: a frame inside a closed shadow root is
+  invisible to the DOM, and Turnstile's has a 300px floor. A painted-widget
+  control fails a screenshot that captured nothing.
 - Lighthouse mobile, homepage + heaviest page, behind real host config:
   **100/100/100/100 is the bar**, numbers recorded.
 
@@ -729,7 +774,11 @@ reproduce is a number nobody should record.
 **The harness is part of the repo.** It lives in `scripts/verify/`, versioned
 alongside the code it checks, and is never a scratch script in `/tmp`. **It runs
 in CI on a clean checkout** (`.github/workflows/verify.yml`, Node from `.nvmrc`):
-a developer machine is not a clean room.
+a developer machine is not a clean room. Two more checks run there on every pull
+request, because they compare the change with its base rather than with itself:
+**scope** (a content change touches only content, 13) and **urls** (no URL the
+base published disappears without a redirect, 8). Branch protection requires
+all three.
 
 **Every check reports its own executed count, and a pass with zero reported
 checks is a failure.** A verification that cannot say how much it verified has
@@ -815,17 +864,28 @@ check means being able to show what it ran.
   assets lift; markup, classes, JS never do.
 - Fidelity rule: render identical to source **except** documented a11y fixes.
   Redesign is a separate engagement.
+- **A change meant to alter nothing proves it.** A refactor, a dependency bump
+  or a template upgrade runs `npm run distdiff -- <ref>` (two builds, every
+  file compared by content, each differing page as a diff) and comes back
+  identical; every difference a change does make is fixed or recorded.
 - AI never touches DNS, dashboards, accounts, signups — named human punch-list
   items.
 
 ## 11. What this system is not
 
-- Not a visual-editing platform. **The self-serve client tier is Astro + Sanity
-  via Content Layer loaders** — which is exactly why 5 requires CMS-shaped
-  collections from the first commit: moving a project onto that tier is a loader
-  swap, not a rewrite. *(Keystatic over the same MDX remains an alternative, and
-  is unproven; a first self-serve client would have to validate it.)* Edge
-  Builder (Next.js + Sanity) remains the heavier tier. This system is the
+- Not a visual-editing platform. A client edits a site built on this system in
+  one of two tiers, and neither changes the code-owned core:
+  - **Agent editing (13), the default handoff.** The client's own Claude edits
+    the content files in Editing mode, through pull requests that the scope,
+    urls and verify jobs gate and a person merges. No CMS, no second runtime:
+    the content files and their schemas are the editing surface.
+  - **Astro + Sanity via Content Layer loaders**, for a client who needs a
+    visual editor — which is exactly why 5 requires CMS-shaped collections from
+    the first commit: moving a project onto that tier is a loader swap, not a
+    rewrite. *(Keystatic over the same files remains an alternative, and is
+    unproven; a first client who needs it would have to validate it.)*
+
+  Edge Builder (Next.js + Sanity) remains the heavier tier. This system is the
   performance-first, code-owned one.
 - Not a generic component library. The base kit (4.1–4.3) ships in the starter;
   everything else is built when a project's content demands it. Third-party
@@ -912,6 +972,58 @@ animating anything else is a performance bug with a visual symptom.
 - Its real gzipped contribution is **measured and recorded at build**.
 - It is **never a sitewide default**, and its use **requires a WORKLOG entry
   naming what CSS could not do**.
+
+## 13. Agent editing
+
+The client edits the site by asking their own Claude. **The boundary: whoever
+edits composes from the system and never extends it** — content, pages built
+from existing sections, menus, pictures, redirects; never components, styles,
+scripts, section types or schemas.
+
+- **Two modes, one default.** `AGENTS.md` carries Build mode (developers) and
+  Editing mode (content), and states on one line which applies when nobody says.
+  The template defaults to Build; a project handed to a client switches that
+  line to Editing (README, handoff). Editing mode holds its own rules, because
+  an agent in it is told not to read this document.
+- **The editing surface is content files.** Pages (`src/content/pages/`: a
+  built-in `route` or a new `slug`, a hero, an ordered list of typed sections),
+  shared labels and menus (`site/site.md`), items, redirects, and pictures in
+  named folders. Everything else is a developer change.
+- **MDX is code.** An MDX entry can import any component, so the collections
+  an editor works in load `.md` only; MDX collections are developer-owned.
+- **Sections are a closed vocabulary, base + project.** `src/schema/sections.ts`
+  holds the base types every project gets — items, faq, cta, logos, prose,
+  split, features, cards, stats, quote, each drawn on the example page
+  `/sections` so the harness sweeps it — and a project slot for a site's own.
+  There is no hero type: a page's hero is its entry's own fields. One renderer (`SectionStack`)
+  switches over the union, exhaustively: a type with no branch fails
+  `astro check`. Each built-in page lists the types it may use; a new type is a
+  developer change, never an approximation with the wrong one.
+- **Long-form text is the page's Markdown body**, drawn where its one `prose`
+  section stands, and checked against a closed list of tags and attributes
+  (`PROSE_TAGS`, src/lib/site.ts): Markdown passes HTML through, and the list is
+  what keeps a body from carrying an `<iframe>`, an inline style or a second
+  `h1`. A body with no `prose` section, or the reverse, fails the build rather
+  than dropping text.
+- **A page is a file.** A `slug` entry becomes `/<slug>` with no code change:
+  built by `[slug].astro`, in the sitemap and `llms.txt`, swept by every
+  rendered check. Reserved slugs (the system's routes and root files) and
+  duplicates fail the build by name.
+- **The schema is the guard, and it is strict.** Unknown keys fail. Fields a
+  layout is drawn to carry length caps (the starter's copy plus about 10%), a
+  description is 50–160 characters, a share picture is at least the size it is
+  cropped to. A rule the schema cannot see — a picture's pixels — is checked in
+  the adapter, where it can.
+- **Every change is a pull request, gated three ways** (9): **scope** (only
+  content paths changed; a developer marks a code change with the `dev-change`
+  label, which must exist before the first PR), **urls** (a renamed or removed
+  page carries its redirect), and **verify**. Branch protection requires all
+  three; an editing agent never merges its own PR and never changes a check to
+  make it pass.
+- **Skills point, they do not restate.** One skill per kind of edit
+  (`.claude/skills/`), each pointing at the schema's comments and the existing
+  entries, and all ending on `AGENTS.md`'s one procedure — so a rule changes in
+  one place.
 
 ## Open rulings (decide on first real need)
 

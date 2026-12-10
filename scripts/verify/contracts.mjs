@@ -653,6 +653,83 @@ function componentFiles() {
 }
 
 /**
+ * F10 — EVERY BLOCK OWNS ITS SCRIPT.
+ *
+ * A behaviour a block needs is imported BY THE BLOCK, in its own `<script>`.
+ * Astro then emits it on exactly the pages that render the block, and nowhere
+ * else. Imported by the page that happens to use the block today, the block
+ * renders anywhere else — a new page, a page built from content — as markup
+ * without behaviour, and nothing fails: a carousel on the first project built
+ * on this system lost its loop and drag that way. And a script imported by
+ * nothing ships on no page while whatever it was for renders dead, as this
+ * starter's video clip did.
+ *
+ * Read from source: every module in src/scripts/ must be imported, and only
+ * from src/components/, unless it is declared below as belonging to a page.
+ */
+const PAGE_SCRIPTS = {
+  contact: { page: 'src/pages/contact.astro', why: 'The contact form is the page, not a block: one form, on one page (§8).' },
+};
+
+function blocksOwnTheirScripts() {
+  const notes = [];
+  let checks = 0;
+  let failures = 0;
+  const astroFiles = [];
+  const walkSrc = (dir) => {
+    for (const entry of readdirSync(dir)) {
+      const full = join(dir, entry);
+      if (statSync(full).isDirectory()) walkSrc(full);
+      else if (full.endsWith('.astro')) astroFiles.push(full);
+    }
+  };
+  walkSrc('src');
+
+  const importers = new Map();
+  for (const file of astroFiles) {
+    const text = readFileSync(file, 'utf8');
+    for (const block of text.matchAll(/<script(?![^>]*is:inline)[^>]*>([\s\S]*?)<\/script>/g)) {
+      for (const m of block[1].matchAll(/import\s+['"][./]*scripts\/([\w-]+)(?:\.ts)?['"]/g)) {
+        if (!importers.has(m[1])) importers.set(m[1], []);
+        importers.get(m[1]).push(file);
+      }
+    }
+  }
+
+  const scripts = readdirSync('src/scripts').filter((f) => f.endsWith('.ts')).map((f) => f.replace(/\.ts$/, ''));
+  for (const name of scripts) {
+    checks++;
+    const by = importers.get(name) ?? [];
+    if (!by.length) {
+      failures++;
+      notes.push(
+        `src/scripts/${name}.ts is imported by nothing — it ships on no page, and whatever needs it renders without its ` +
+          'behaviour. Import it from the block that needs it.',
+      );
+      continue;
+    }
+    const declared = PAGE_SCRIPTS[name];
+    for (const file of by) {
+      if (file.startsWith('src/components/')) continue;
+      if (declared && file === declared.page) continue;
+      failures++;
+      notes.push(
+        `src/scripts/${name}.ts is imported by ${file}, a page — the block that needs it renders without it on every ` +
+          'other page. Move the import into the block.',
+      );
+    }
+  }
+  for (const name of Object.keys(PAGE_SCRIPTS)) {
+    if (!scripts.includes(name)) {
+      failures++;
+      notes.push(`PAGE_SCRIPTS declares ${name}, which src/scripts/ no longer has — remove the declaration.`);
+    }
+  }
+  if (!failures) notes.push(`${scripts.length} script(s), each imported by the block that needs it (${Object.keys(PAGE_SCRIPTS).length} page-owned, declared)`);
+  return { checks, failures, notes };
+}
+
+/**
  * Astro — `slot` IS RESERVED, AS A PROP NAME. No exceptions.
  *
  * `slot` is Astro's slot-assignment attribute, consumed before a component sees
@@ -843,7 +920,14 @@ function llmsTxtResolves() {
  * member exercises it — which members, so that every shape is covered, is the
  * list's own comment to make. Host and data files (robots, sitemap) are not
  * pages and are skipped.
+ *
+ * EXCEPT THE PAGES ADDED AS CONTENT (`[slug].astro`): every one of them must be
+ * swept. A content page is its own list of sections, so each is its own shape,
+ * and PAGES reads them from src/content/pages/ (`contentPages()`, cdp.mjs) — a
+ * page that read misses is a page nobody checks.
  */
+const EVERY_MEMBER_SWEPT = new Set(['[slug].astro']);
+
 function sweptPagesCoverTheBuild() {
   const notes = [];
   let checks = 0;
@@ -916,6 +1000,19 @@ function sweptPagesCoverTheBuild() {
     }
   }
   for (const [file, members] of families) {
+    if (EVERY_MEMBER_SWEPT.has(file)) {
+      for (const page of members) {
+        checks++;
+        if (!swept.has(page)) {
+          failures++;
+          notes.push(
+            `${page} is a page added as content (src/pages/${file}) and nothing sweeps it — ` +
+              '`contentPages()` in scripts/verify/lib/cdp.mjs did not read its `slug:` line.',
+          );
+        }
+      }
+      continue;
+    }
     if (!members.some((m) => swept.has(m))) {
       failures++;
       notes.push(
@@ -1016,16 +1113,163 @@ function revealRunsBeforeDomContentLoaded() {
   return { checks, failures, notes };
 }
 
+/**
+ * THE REDIRECTS ARE SOUND, in the build that ships.
+ *
+ * dist/_redirects is generated from src/content/redirects.yaml
+ * (src/pages/[redirects].ts). The schema checks each rule's shape and the
+ * generator that every rule written was loaded; these are the rules that need
+ * the finished build and the whole list at once:
+ *
+ *   - every target is a page this build emits (a redirect to a 404 is a 404
+ *     with an extra hop);
+ *   - no source appears twice (the host takes the first and the second is
+ *     silently dead);
+ *   - no target is itself a source (A → B → C is a chain, A → B → A a loop:
+ *     each hop costs a round trip and a share of ranking, and a loop never
+ *     arrives);
+ *   - no source is a live page (the host answers the redirect first, so the
+ *     page could never be reached).
+ *
+ * And the file exists at all: with no _redirects in the build, every rule in
+ * the content file is silently not deployed.
+ */
+function redirectsAreSound() {
+  const build = ensureBuild('production');
+  if (!build.ok) return { checks: 1, failures: 1, notes: [`production build failed — ${build.log}`] };
+  const file = join(build.dir, '_redirects');
+  if (!existsSync(file)) {
+    return {
+      checks: 1,
+      failures: 1,
+      notes: ['NO _redirects IN THE BUILD. src/pages/[redirects].ts emits one always, even with no rules.'],
+    };
+  }
+  const files = new Set(servedFiles(build.dir));
+  const resolves = (path) => {
+    const p = decodeURIComponent(path.split('#')[0]).replace(/^\//, '').replace(/\/$/, '');
+    return [p === '' ? 'index.html' : null, `${p}.html`, `${p}/index.html`, p].some((c) => c && files.has(c));
+  };
+  const rules = readFileSync(file, 'utf8')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith('#'))
+    .map((l) => {
+      const [from, to, status] = l.split(/\s+/);
+      return { from, to, status };
+    });
+
+  let checks = 1;
+  let failures = 0;
+  const notes = [];
+  const fail = (message) => {
+    failures++;
+    notes.push(`    ${message}`);
+  };
+  const froms = new Map();
+  for (const r of rules) froms.set(r.from, (froms.get(r.from) ?? 0) + 1);
+  for (const r of rules) {
+    checks += 4;
+    if (!resolves(r.to)) fail(`${r.from} → ${r.to}: the target is not a page in this build.`);
+    if (froms.get(r.from) > 1) fail(`${r.from}: listed ${froms.get(r.from)} times; keep one.`);
+    if (froms.has(r.to)) fail(`${r.from} → ${r.to} → … : ${r.to} is itself redirected. Point ${r.from} at the final page.`);
+    if (resolves(r.from)) fail(`${r.from}: a live page answers this URL, so the redirect would hide it. Remove the redirect or the page.`);
+  }
+  if (failures) notes.unshift(`${failures} problem(s) in src/content/redirects.yaml:`);
+  else
+    notes.push(
+      rules.length
+        ? `${rules.length} redirect(s), every target built, no chains, loops, duplicates or shadowed pages`
+        : '_redirects present, no rules yet',
+    );
+  return { checks, failures, notes };
+}
+
+/**
+ * THE SITEMAP AND THE PAGES AGREE — the one noindex rule, asserted on the build.
+ *
+ * Per shipped build, both directions:
+ *   - every <loc> is on the canonical origin, names a page this build emits,
+ *     and that page carries no robots noindex (a sitemap that lists a page the
+ *     page itself forbids indexing is the site contradicting itself);
+ *   - every page the build emits that is NOT noindexed, other than 404, is in
+ *     the sitemap (a page left out is a page found only by luck — the usual way
+ *     is a new route whose pages never reach `indexedPaths`).
+ *
+ * The rule itself lives once, in `isNoindexedPath` (src/lib/site.ts), and the
+ * robots tag, the sitemap and llms.txt all ask it. This checks the answer, not
+ * the plumbing, so a consumer that stops asking is caught by what it emits.
+ */
+function sitemapMatchesThePages() {
+  const notes = [];
+  let checks = 0;
+  let failures = 0;
+  const fail = (msg) => {
+    failures++;
+    notes.push(msg);
+  };
+  for (const build of shippedBuilds()) {
+    checks++;
+    if (!build.ok) {
+      fail(`${build.name}: build failed — ${build.log}`);
+      continue;
+    }
+    const file = join(build.dir, 'sitemap.xml');
+    if (!existsSync(file)) {
+      fail(`${build.name}: no sitemap.xml — restore src/pages/sitemap.xml.ts.`);
+      continue;
+    }
+    const failedBefore = failures;
+    const noindexed = (page) => {
+      const robots = tags(readFileSync(join(build.dir, page), 'utf8'), 'meta').find((t) => attr(t, 'name') === 'robots');
+      return Boolean(robots && /noindex/.test(attr(robots, 'content') ?? ''));
+    };
+    const pages = servedFiles(build.dir).filter((f) => f.endsWith('.html'));
+    const listed = new Set();
+    for (const [, loc] of readFileSync(file, 'utf8').matchAll(/<loc>([^<]+)<\/loc>/g)) {
+      checks++;
+      if (!SITE_ORIGIN || !(loc === SITE_ORIGIN || loc.startsWith(`${SITE_ORIGIN}/`))) {
+        fail(`${build.name}: sitemap lists ${loc} — every <loc> is on the canonical origin (${SITE_ORIGIN}).`);
+        continue;
+      }
+      const path = new URL(loc).pathname.replace(/^\//, '').replace(/\/$/, '');
+      const page = [path === '' ? 'index.html' : null, `${path}.html`, `${path}/index.html`].find((c) => c && pages.includes(c));
+      if (!page) {
+        fail(`${build.name}: sitemap lists ${loc}, which this build does not emit.`);
+        continue;
+      }
+      listed.add(page);
+      if (noindexed(page)) fail(`${build.name}: sitemap lists ${loc}, whose page says noindex — the sitemap contradicts the page.`);
+    }
+    for (const page of pages) {
+      if (page === '404.html' || listed.has(page)) continue;
+      checks++;
+      if (!noindexed(page)) {
+        fail(
+          `${build.name}: ${pagePath(page)} is built and indexable but not in the sitemap. Either its route ` +
+            'does not reach `indexedPaths` (src/lib/routes.ts), or it is meant to be noindexed and its robots ' +
+            'tag does not say so (BaseLayout asks `isNoindexedPath`, src/lib/site.ts).',
+        );
+      }
+    }
+    if (failures === failedBefore) notes.push(`${build.name}: ${listed.size} URL(s) listed, every one built and indexable, none left out`);
+  }
+  return { checks, failures, notes };
+}
+
 const CONTRACTS = [
   ['form ships disabled (§8)', formShipsDisabled],
   ['reveal runs before DOMContentLoaded (§12.2)', revealRunsBeforeDomContentLoaded],
   ['swept pages cover the build', sweptPagesCoverTheBuild],
   ['404 page ships', notFoundPageShips],
   ['llms.txt resolves', llmsTxtResolves],
+  ['sitemap matches the pages', sitemapMatchesThePages],
+  ['blocks own their scripts', blocksOwnTheirScripts],
   ['`as` reserved for Section (§4.2)', asPropReservedForSection],
   ['`slot` reserved by Astro', slotPropReserved],
   ['production omits styleguide (§2.4)', productionOmitsStyleguide],
   ['internal links resolve', internalLinksResolve],
+  ['redirects are sound', redirectsAreSound],
   ['CSP matches the site', cspMatchesTheSite],
   ['no comments shipped', noCommentsShipped],
 ];

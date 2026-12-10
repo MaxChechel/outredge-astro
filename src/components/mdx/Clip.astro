@@ -18,6 +18,12 @@ import { videoUrl } from '../../lib/media';
  * src/lib/media.ts is a per-project decision. Drop a poster in
  * src/assets/posters/ and point VIDEO_BASE at the pull zone, and this works
  * unchanged.
+ *
+ * THE CLIP OWNS ITS SCRIPT. The import below makes Astro emit clips.ts on
+ * exactly the pages that render a Clip, and nowhere else. Imported by a page
+ * instead, a Clip anywhere else — a new page, a different body — renders a
+ * poster with a play button that does nothing. Until this import existed,
+ * clips.ts shipped on no page at all. Contract `blocks own their scripts`.
  */
 interface Props {
   /** Base name under VIDEO_BASE and under src/assets/posters/. */
@@ -67,3 +73,7 @@ const poster = await getImage({ src: entry.default, format: 'webp', width: 1280 
     </button>
   </div>
 </figure>
+
+<script>
+  import '../../scripts/clips';
+</script>

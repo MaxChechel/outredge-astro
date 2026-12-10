@@ -1,6 +1,7 @@
 ---
 import { canonicalUrl, canonicalPath } from '../../lib/urls';
-import { SITE, isNoindexed } from '../../consts';
+import { SITE } from '../../consts';
+import { isNoindexedPath } from '../../lib/site';
 import Nav from './Nav.astro';
 import Footer from './Footer.astro';
 import JsonLd from '../atoms/JsonLd.astro';
@@ -18,9 +19,10 @@ interface Props {
   /** Root-relative path to the share image. */
   ogImage?: string;
   /**
-   * Force noindex. Routes listed in SITE.noindex are noindexed without this —
-   * stated once in consts.ts and consumed here and by the sitemap, so the two
-   * cannot drift.
+   * Force noindex. Without it the path is still noindexed when THE ONE RULE
+   * says so — SITE.noindex, or the page entry's `noindex: true`
+   * (`isNoindexedPath`, src/lib/site.ts) — which the sitemap and llms.txt read
+   * too, so the three cannot disagree.
    */
   noindex?: boolean;
   /** Renders without the site chrome. */
@@ -46,7 +48,7 @@ const {
 
 const canonical = canonicalUrl(Astro.url.pathname, Astro.site);
 const path = canonicalPath(Astro.url.pathname);
-const isNoindex = noindex || isNoindexed(path);
+const isNoindex = noindex || (await isNoindexedPath(path));
 const ogImageAbsolute = ogImage ? new URL(ogImage, Astro.site).href : undefined;
 
 /**

@@ -1,0 +1,142 @@
+---
+/**
+ * A page's sections, in the order its content entry lists them (§5, "Agent
+ * editing" in ARCHITECTURE.md).
+ *
+ * THE ORDER IS DATA, the drawing is here. Each section type in
+ * src/schema/sections.ts has exactly one branch below, and the `switch` is
+ * exhaustive: a type added to the schema and not drawn here fails `astro check`
+ * at the `never` line rather than rendering nothing.
+ *
+ * Every section here reveals (§12.2): none of them is a page's first section —
+ * the hero is (PageHero.astro). Each composes so the things that should arrive
+ * are the Section's DIRECT children.
+ *
+ * PROJECT: a project section type gets its branch here, beside the base ones.
+ */
+import Section from './Section.astro';
+import SectionHeader from './blocks/SectionHeader.astro';
+import ItemCard from './blocks/ItemCard.astro';
+import Faq from './blocks/Faq.astro';
+import CtaBanner from './blocks/CtaBanner.astro';
+import LogoStrip from './blocks/LogoStrip.astro';
+import Split from './blocks/Split.astro';
+import FeatureGrid from './blocks/FeatureGrid.astro';
+import CardGrid from './blocks/CardGrid.astro';
+import Stats from './blocks/Stats.astro';
+import Quote from './blocks/Quote.astro';
+import type { SectionView } from '../lib/site';
+
+interface Props {
+  sections: readonly SectionView[];
+}
+
+const { sections } = Astro.props as Props;
+
+/* The card grid: one column, two from sm (30rem), three from lg (62rem) inside
+   the 82rem container. Each value slightly overstates the drawn width, which
+   costs a few KB; understating it ships a soft image. */
+const CARD_SIZES = '(min-width: 62rem) min(27rem, 33vw), (min-width: 30rem) 50vw, 100vw';
+
+/** Fails the type check when a section type has no branch below. */
+const unhandled = (s: never): never => {
+  throw new Error(`SectionStack: no branch for section ${JSON.stringify(s)}`);
+};
+---
+
+{
+  sections.map((s) => {
+    switch (s.type) {
+      case 'items':
+        return (
+          <Section space="lg" class="bg-subtle" innerClass="gap-lg flex flex-col" reveal>
+            <SectionHeader eyebrow={s.eyebrow} heading={s.heading} lede={s.lede} split />
+            <div class="gap-md grid sm:grid-cols-2 lg:grid-cols-3">
+              {s.items.map((item) => (
+                <ItemCard item={item} sizes={CARD_SIZES} />
+              ))}
+            </div>
+          </Section>
+        );
+      case 'faq':
+        return (
+          <Section space="lg" innerClass="gap-lg flex flex-col" reveal>
+            <SectionHeader eyebrow={s.eyebrow} heading={s.heading} lede={s.lede} split />
+            <Faq items={s.items} />
+          </Section>
+        );
+      case 'cta':
+        return (
+          <Section space="lg" reveal>
+            <CtaBanner
+              theme={s.theme}
+              eyebrow={s.eyebrow}
+              heading={s.heading}
+              body={s.body}
+              primary={s.primary}
+              secondary={s.secondary}
+            />
+          </Section>
+        );
+      case 'logos':
+        return (
+          <Section space="md" reveal>
+            <LogoStrip label={s.label} logos={s.logos} />
+          </Section>
+        );
+      /* The page's Markdown body, already checked against the prose vocabulary
+         (src/lib/site.ts, PROSE_TAGS) — which is what makes set:html safe here:
+         nothing reaches it that the adapter did not list. */
+      case 'prose':
+        return (
+          <Section space="lg" innerClass="gap-lg flex flex-col" reveal>
+            <SectionHeader eyebrow={s.eyebrow} heading={s.heading ?? ''} lede={s.lede} measure />
+            <div class="prose" set:html={s.html} />
+          </Section>
+        );
+      case 'split':
+        return (
+          <Section space="lg" innerClass="gap-lg grid md:grid-cols-12 md:items-center" reveal>
+            <Split
+              eyebrow={s.eyebrow}
+              heading={s.heading}
+              lede={s.lede}
+              body={s.body}
+              actions={s.actions}
+              image={s.image}
+              imageSide={s.imageSide}
+            />
+          </Section>
+        );
+      case 'features':
+        return (
+          <Section space="lg" innerClass="gap-lg flex flex-col" reveal>
+            <SectionHeader eyebrow={s.eyebrow} heading={s.heading} lede={s.lede} split />
+            <FeatureGrid features={s.features} />
+          </Section>
+        );
+      case 'cards':
+        return (
+          <Section space="lg" class="bg-subtle" innerClass="gap-lg flex flex-col" reveal>
+            <SectionHeader eyebrow={s.eyebrow} heading={s.heading} lede={s.lede} split />
+            <CardGrid cards={s.cards} />
+          </Section>
+        );
+      case 'stats':
+        return (
+          <Section space="lg" innerClass="gap-lg flex flex-col" reveal>
+            <SectionHeader eyebrow={s.eyebrow} heading={s.heading ?? ''} lede={s.lede} split />
+            <Stats stats={s.stats} />
+          </Section>
+        );
+      case 'quote':
+        return (
+          <Section space="lg" width="narrow" reveal>
+            <Quote quote={s.quote} attribution={s.attribution} source={s.source} />
+          </Section>
+        );
+      default:
+        return unhandled(s);
+    }
+  })
+}

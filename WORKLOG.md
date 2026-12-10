@@ -949,3 +949,393 @@ form to reproduce.
 
 **Measured:** `npm run verify` **PASS, 12 checks, 1,032 assertions** (was 10 /
 751). `Turnstile fit` adds about a minute and needs the network.
+
+## 2026-12-09 — Template: CentiPack backport, Phase 3 (the agent-editing layer, F)
+
+Branch `phase-3-agent-editing`, off `phase-2-promote-traps` (neither pushed).
+Commits fb223b8, 4e15d67, cdfd99e, 447c76b, 5de018d, 63d06dd. Built against
+the template's own content; nothing CentiPack-specific came across. Stopped at
+Gate 3.
+
+### What was built, item by item
+
+- **F4 — sections, base + project.** `src/schema/sections.ts`: `items`, `faq`,
+  `cta`, `logos` — each a block the template already had (Q13) — and an empty
+  `projectSections`. `SectionStack.astro` is the one renderer, `PageHero.astro`
+  the shared hero. Red path: a project type with no adapter view fails
+  `astro check` at site.ts's `never`; with a view and no renderer branch, at
+  SectionStack's.
+- **F5 — pages and site as content.** `src/content/pages/` (home, contact,
+  404 by `route`), `site/site.md` (labels, nav, footer), adapter
+  `src/lib/site.ts`. Per-route section allowlist; descriptions 50–160; length
+  caps on the home H1 and lede (31 → 40, 211 → 240). Red paths, each a failed
+  build naming the field: wrong section for a route, description too short,
+  route and slug both, heading over cap, built-in page missing.
+  Not carried over, with reasons: the description carry-over allowlist (the
+  template's descriptions were rewritten instead — a deliberate meta change);
+  the `{email}` token (the template states no address); contact messages as
+  `data-` attributes (contact.ts has no message literals). The form's fields
+  stay in the page: they are the endpoint's contract. SITE.name/description
+  stay in consts.
+- **F6 — new pages.** `src/pages/[slug].astro`; example page
+  `src/content/pages/faq.md` (logos, faq, light cta — the three types home does
+  not draw, so every base type renders in some build), linked from the footer.
+  `contentPages()` in cdp.mjs reads every `slug:` into PAGES, and the
+  swept-pages contract now requires EVERY content page, not one per family
+  (each is its own shape). Red paths: reserved slug; duplicate slug; the read
+  missing the page; the read missing one of two pages (green under the old
+  family rule, red now).
+- **F7 — menus as content.** Deviation: no `menusLinkToBuiltPages` contract.
+  `internal links resolve` already reads every link in every shipped build;
+  red path shown with a footer link to `/faqs` ("DEAD LINK /faqs — on 5
+  page(s)"). A second contract would assert the same thing.
+- **F8 — redirects as content.** `src/content/redirects.yaml` →
+  `src/pages/[redirects].ts` → `dist/_redirects`; public/_redirects retired,
+  its guidance moved into the YAML's comments (Q17). C33 and C36 guards ported.
+  Contract `redirects are sound`. `scripts/verify/urls.mjs` ported. Red paths:
+  target not built; chain; live page shadowed; generator writing a rule twice;
+  no generator; YAML duplicate key; a sound rule (control, green); urls — a
+  renamed page without a redirect (exit 1), with one (exit 0), noindexed but
+  still answering (exit 0).
+- **F9 — SEO fields, one noindex rule.** `isNoindexedPath` (SITE.noindex OR
+  the entry's `noindex`) is asked by the robots tag, the sitemap and llms.txt.
+  Added beyond the notes: contract `sitemap matches the pages` (both
+  directions). Red paths: routes forgetting content pages; the sitemap
+  ignoring the rule; the robots tag ignoring it. ogImage: cropped 1200×630
+  JPEG; a smaller source fails the build with its size (red path with a
+  600×400 picture, control at 1200×800).
+- **F10 — blocks own their scripts.** Clip imports its module; contract
+  `blocks own their scripts` (Phase 3 start; red paths recorded there).
+- **F2 — edit-scope.mjs.** Allowlist: `.md`/`.yaml` under `src/content/`,
+  pictures by extension in `src/assets/{items,clients,pages}/`. `.mdx` fails
+  by name with its reason (Q14). Red paths in a scratch worktree, exit codes
+  captured: content edit 0; component edit 1; component moved into content 1
+  (0 without `--no-renames`); non-ASCII picture 0 (1 without `-z`); MDX edit 1;
+  a `.ts` in a picture folder 1; empty diff 2; no base 2; bad base 2.
+- **F3 — workflow.** Jobs `scope`, `urls`, `verify`; `labeled`/`unlabeled`
+  triggers; C37 beside the label check and in README step 9.
+- **F1 — AGENTS.md.** One line states the default — `**Default mode:
+  Build.**` (Q12) — then Build mode, then Editing mode, which holds its own
+  rules; the opening line now says so. README step 10 switches a client
+  project to Editing.
+- **F11 — skills.** update-copy, faq-edit, new-item, swap-image, new-page,
+  rename-or-remove. Deviation: each ends by pointing at AGENTS.md's "How to make
+  a change" instead of carrying its own copy of the Finish block — six copies
+  are six places to drift.
+
+### Bugs, with root cause
+
+1. **Duplicate slugs collapse silently — pre-existing, items included.**
+   `glob()` uses a frontmatter `slug` as the entry id, and a duplicate id
+   replaces the other entry. Measured: a differing duplicate logs `[WARN]`; an
+   exact copy logs nothing (the loader's digest check returns before the
+   warning). So items.ts's duplicate check could never fire, and the pages one
+   would not have either. Fix: `generateId` from the file path on both
+   collections; both duplicates now fail the build naming both files.
+2. **A schema refine cannot see a picture's size.** At validation, `image()`
+   is the string `__ASTRO_IMAGE_…`; my first ogImage refine failed EVERY
+   picture, and its "red path" was red for the wrong reason. Found by logging
+   what the refine received. The check moved to the adapter.
+3. **A broken YAML file built green on stale data.** Bad indent in
+   redirects.yaml: the file loader logged `[ERROR]`, the content cache served
+   the last good load, the written-vs-loaded guard matched, exit 0. Build
+   warnings now fail on a logged `[ERROR]`; red path shown (exit-0 build,
+   reported).
+4. **YAML flow maps split unquoted values at commas** (`{ description: a, b }`).
+   The strict schema caught it as unknown keys; site.md is block style now.
+5. **Concurrent builds over linked node_modules share Astro's content cache**
+   (`node_modules/.astro`): one skill run's build failed on a picture only
+   another worktree had. urls.mjs linked node_modules the same way for its
+   base build; it now links each package and keeps `.astro` separate. All six
+   runs were re-gated sequentially from a cleared cache.
+
+### Mistakes of mine, recorded as deviations
+
+- **Wrong author on five commits.** `git config` inside a scratch worktree
+  writes the SHARED repo config; fb223b8, 4e15d67, cdfd99e, 447c76b and
+  5de018d are authored `t <t@t>`. The local identity is removed (63d06dd
+  onwards is correct). Correcting the five is a history rewrite: question 27.
+- **public/_redirects deleted one commit early.** Its deletion was already
+  staged, so fb223b8 took it and the generator landed in 5de018d; fb223b8 to
+  447c76b build with no `_redirects`, and cdfd99e/447c76b would fail
+  `redirects are sound` checked out alone. The retired file held only
+  comments. Also question 27.
+- A fault in my edit-scope harness reported exit 0 for every case (`$?` read
+  after a command substitution); rerun with the code captured.
+
+### Deliberate output changes (build diff against the pre-Phase-3 builds)
+
+Per page, every difference: new meta/og descriptions (content-written); the
+two unlinked section ids `pattern` and `contact` gone; 404's primary button
+gains the arrow every primary button has; footer gains Questions; styleguide
+build: nav id `nav-system` → `nav-the-system` (derived from the label), the
+home CTA is Contact rather than the styleguide; `/faq` in sitemap and llms.txt.
+CSS byte-identical (8,328 B gzipped; only its chunk name changed); JS census
+unchanged; one new asset, the example page's share JPEG.
+
+### The six skill runs
+
+One fresh agent per skill, each in its own worktree at 5de018d with only
+AGENTS.md, the skill and a request. Every result gated by me afterwards,
+sequentially from a cleared cache: edit-scope 0, contracts PASS, urls 0.
+
+| skill | request | result |
+| --- | --- | --- |
+| update-copy | reword home's closing line | home.md, one line |
+| faq-edit | add a second question, answer given | faq.md |
+| new-item | "Item four" with a picture | item-four.md + picture, alt written from the picture |
+| swap-image | new cover for item two | picture + item-two.md; kept the old file, still the FAQ page's ogImage, and said so |
+| new-page | /about with marks and a contact button, in the footer | about.md + footer; flagged the cta heading and logos label it had to write; full verify PASS, `/about` swept at 7 widths unlisted (1,271 assertions) |
+| rename-or-remove | /faq → /questions | slug, file, footer, redirect `/faq → /questions 301` |
+
+None went outside content; all branched from HEAD instead of `main` (main
+predates the layer — a test-setup fact, but the step now says what to do).
+Their notes, acted on in 63d06dd: fallback checks when verify cannot run and
+when there is no remote; match requests by label, not file; a required field
+nobody gave is a question; skills no longer name a file a rename can move;
+where a page's buttons go; covers 3:2, up to 1200; cta and logos field
+comments (the logos `label` is a visible caption, not screen-reader text).
+Patches: the scratchpad's `skill-runs/`; worktrees and branches removed.
+
+### Measured
+
+`npm run verify` **PASS, 12 checks, 1,160 assertions** (Phase 2: 1,032);
+contracts 496 (481 before this phase's new contracts). Pages swept: 5.
+
+### Spec
+
+Drafted, not applied: §5 (ids from paths; every editorial string is content;
+one noindex rule), §6 (the block owns its script), §8 (redirects as content),
+§9 (content pages swept; classes and rules both ways; logged errors; sitemap,
+redirect and script contracts; third-party fit; the PR-only checks), §11 (two
+client tiers, agent editing the default) and a new §13 Agent editing.
+
+### Proposals (F12, F13), estimates
+
+- F12a base section set (hero, prose, split, features, cards, stats, quote): 1–1.5 days
+- F12b layout enums per section (`theme`, maybe `space`): 0.5 day
+- F12c posts collection with pages: 0.5–1 day
+- F12d optional Keystatic over the same files, validated end to end: 1–2 days
+- F12e `UPGRADING.md` (pulling template changes into a live project): 0.5 day
+- F12f `EDITING.md` for clients, in their words: 0.5 day
+- F12g `style: button | link` on section actions: 0.25 day
+- F12h the arbitrary-value check (§4 leaks through `max-w-(--x)`): 0.5 day
+- F13 `scripts/distdiff.mjs` (two builds, every non-asset file byte for byte,
+  `_astro` name sets, tag-per-line HTML diff); the method ran this phase as a
+  shell probe: 0.5 day
+
+### Open questions
+
+27. May I rewrite `phase-3-agent-editing` (unpushed) to correct the five
+    commits' author and move public/_redirects' deletion into the F8 commit?
+    One `git rebase`, no content change.
+28. Apply the spec diff as drafted?
+29. Which of F12a–h and F13 to build?
+30. Human setup: require `scope` and `urls` on `main` beside `verify`, and
+    create the `dev-change` label before the next PR (C37).
+31. Push `phase-2-promote-traps` and `phase-3-agent-editing` and open PRs?
+32. Keep the example page `faq.md` in the template (a client project replaces
+    it), and its footer link?
+
+## 2026-12-09 — Template: CentiPack backport, Gate 3 rulings
+
+The human answered the Gate 3 questions with "do it". Read as yes to 27, 28,
+31 and 32; 29 (which proposals) is a choice and stays open; 30 is deferred,
+for the reason below.
+
+**27 — branch rewritten.** `phase-3-agent-editing` was rebuilt on faffa9d
+(unpushed until now): every commit authored by the human's identity, and
+public/_redirects' deletion moved into the F8 commit, which now follows the
+content commit. The final tree equals the old tip (`git diff d71e07b a522b50`
+is empty). Old → new:
+
+| old | new | subject |
+| --- | --- | --- |
+| fb223b8 | ff49bed | Pages, menus and sections as content |
+| 5de018d | 29c5351 | Redirects as content (F8), now second |
+| 4e15d67 | e3a376f | Clip owns its script |
+| cdfd99e | 4c013e8 | Harness: content pages swept; scope and urls jobs |
+| 447c76b | 1abed45 | Editing mode and its six skills |
+| 63d06dd | afd1d77 | What the six skill runs found |
+| d71e07b | a522b50 | WORKLOG: Phase 3 |
+
+The Phase 3 entry above cites the old hashes, and its two deviations (wrong
+author, deletion one commit early) no longer hold for the branch as pushed.
+It stands as written; this entry supersedes it on those points.
+
+**28 — spec diff applied** as drafted (80c96b9).
+
+**31 — both branches pushed; PRs stacked**: phase-2 against
+phase-1-bugs-harness (PR #1 is still open), phase-3 against phase-2. Opened in
+the human's browser (no `gh` here).
+
+**32 — the example page stays**, with its footer link. A client project
+replaces it.
+
+**30 deferred, not done: `scope` and `urls` are not required on `main` yet.**
+PR #1 and the phase-2 PR run the old workflow, which has neither job; a
+required check that never reports leaves a PR waiting for ever. Require them
+once phase-3 is on `main`. The `dev-change` label is still needed before that
+(C37): phase-3's own PR is a code change, so its `scope` job fails until the
+label exists and is applied.
+
+### Open questions
+
+29. Which of F12a–h and F13 to build? (unchanged)
+33. After phase-3 merges: require `scope` and `urls` on `main`, and create the
+    `dev-change` label — by the human, or by the agent in the browser as for
+    `verify`?
+
+## 2026-12-09 — Template: CentiPack backport, F12/F13 picks built (F13, F12a)
+
+### Rulings received
+
+- **29 — build F13 (dist-diff) and F12a (the base section set).** F12b–h
+  not picked.
+- **33 — the agent** requires `scope` and `urls` on `main`, in the human's
+  browser, once #3 has merged. Not done yet: #3 is open.
+
+### GitHub, in the human's browser
+
+- PRs opened: **#2** (phase-2 onto `phase-1-bugs-harness`) and **#3**
+  (phase-3 onto `phase-2-promote-traps`). CI on both: `verify` PASS. On #3,
+  `urls` PASS (2 base URLs, 3 head, new `/faq`) and `scope` FAILED on 36
+  developer files, the C37 path, exactly as the PR said it would.
+- **Deviation: the `dev-change` label was created and applied to #3 by the
+  agent** on the human's "continue", which I read as going ahead with the
+  next step of the report, not as an explicit instruction for this one. The
+  re-run: `scope` passes (skipped by the label), `urls` and `verify` pass.
+  The label's description: "Developer change: skips the content-only scope
+  check (developers only)".
+
+Branch `phase-3-proposals`, off `phase-3-agent-editing` (a095405). Not
+pushed.
+
+### F13 — `npm run distdiff -- <ref>` (18b1a12, a871a16)
+
+Builds `<ref>` in a worktree and the working tree, both with the
+styleguide. Compares:
+- `_astro/` by bytes first, then the rest paired by name without the hash,
+  then a lone leftover of one kind on each side paired as renamed;
+- everything else byte for byte, with `_astro/` references reduced to the
+  asset they were paired with.
+Each differing text file is shown as a diff, one tag (or one CSS
+declaration) per line. Exit 0 identical, 1 different, 2 could not run.
+
+The worktree build moved from `urls.mjs` into `lib/base-build.mjs`.
+`urls.mjs` re-proved after the move: green against HEAD; red (exit 1,
+names `/faq`) with the page and its footer link removed; exit 2 when the
+head build fails. (My first try at that red path removed only the `href`
+line, which made the YAML invalid. That exercised the exit-2 path, and I
+redid it properly.)
+
+Red paths:
+- a 1 ms change to one duration token → `_astro/LogoStrip.css` with its
+  one-line diff, exit 1;
+- a heading's copy → `faq.html` with its one-line diff, exit 1;
+- no args, `--help`, a missing dir and an unknown ref → exit 2.
+
+Two bugs found by running it for real, both fixed:
+1. **A same-bytes rename was reported as a difference.** Across Phase 3,
+   Vite renamed the shared stylesheet `SectionHeader.css` → `LogoStrip.css`
+   without changing a byte. Assets are now matched by content first.
+2. **A rename with changed bytes hid the change.** F12a renamed the
+   stylesheet *and* changed it (`LogoStrip.css` → `TextLink.css`). It came
+   back as two "only in" lines, and every page reported the new name. Fixed
+   by the lone-leftover pairing and by comparing assets before pages.
+   Re-proved with `--dirs` on copies of one build: identical 0, rename only
+   0, changed rule 1, renamed and changed 1.
+
+Against `phase-2-promote-traps`, it reproduces item for item the hand-run
+build diff recorded in the Phase 3 entry.
+
+### F12a — the base section set (6074d65)
+
+New types: `prose`, `split`, `features`, `cards`, `stats`, `quote`, beside
+`items`, `faq`, `cta` and `logos`. New blocks: `Split`, `FeatureGrid`,
+`CardGrid`, `Stats`, `Quote`. All drawn on a new example page,
+**`/sections`**, linked from the footer.
+
+Decisions:
+- **No `hero` type. Deviation from the F12 list**, which names one. A
+  page's hero is already its entry's own fields (PageHero), and a second
+  way to write it would be two places to look.
+- **`prose` is the entry's Markdown body**, not a list of paragraphs. It
+  needs no new dependency and gives editors ordinary Markdown with links,
+  lists and subheadings. It is not the MDX vocabulary: `.md` cannot import
+  components, and MDX stays developer-owned (§13).
+  - Markdown passes HTML through, so the rendered body is checked against
+    `PROSE_TAGS` (`p`, `h2`–`h4`, lists, `a`, `strong`, `em`, `code`,
+    `blockquote`, `hr`, `br`; attributes only `id` on headings, `href`,
+    `start`).
+  - Fenced code blocks are excluded: Shiki writes inline styles.
+  - Body-without-prose and prose-without-body fail in the adapter; two
+    `prose` sections fail in the schema.
+- **No icons in `features`.** The template has no icon set, and building one
+  would be ahead of need (§4.5).
+- **Section pictures use `image()`**, so the union is now
+  `section(image)`, as in CentiPack. Candidates are clamped to the source
+  width, as for items.
+- **New length caps:** `statValue` 7 ("50–160" is 6), `quote` 100 (the
+  example is 91).
+- **The example copy makes no claims.**
+  - The stats (7 widths, 4.5:1, 1 h1, 50–160) are the template's own rules.
+  - The quote is `AGENTS.md`'s own sentence, attributed to it.
+  - The pictures are the existing placeholders, and their alt text says so.
+
+Red paths, each a build exit 1 naming the problem:
+- body without prose;
+- prose without body;
+- two prose sections;
+- `<iframe>`, `<p style>`, a Markdown picture and `# heading` in a body;
+- a 9-character figure;
+- a 118-character quote;
+- empty alt.
+
+Control: exit 0.
+
+Two message fixes found by those runs:
+- my messages repeated Astro's field prefix ("value: value: …");
+- empty alt gave zod's generic "Too small".
+
+dist-diff against 18b1a12:
+- every existing page differs by exactly one line, the footer's Sections
+  link;
+- `/sections` is new in the sitemap and in `llms.txt`;
+- `sections.html` is new, with two new picture variants;
+- the CSS adds nine utilities and removes or changes nothing: 8,383 →
+  8,443 B gzipped (styleguide build).
+No JS change.
+
+`npm run verify`: PASS, 12 checks, **1,312 assertions** (was 1,160). Six
+pages × seven widths, axe at two widths each.
+
+**Not seen: the page at phone width.** The browser window would not
+resize. The sweep checks 320–1440 for overflow, headings and images, but
+nobody has looked at the stacked layouts. Desktop was reviewed by eye.
+
+### Spec
+
+Proposed, not applied: §4.2 lists the five new blocks; §13 names the base
+set, the absent hero type and the prose vocabulary; §10 says a change meant
+to alter nothing is proven with `distdiff`. The diff is held for the gate
+(question 34).
+
+### Open questions
+
+33. (Unchanged.) Require `scope` and `urls` on `main` after #3 merges. The
+    agent does it, per the ruling above.
+34. Apply the spec diff (§4.2, §10, §13) as drafted?
+35. Push `phase-3-proposals` and open a fourth PR stacked on #3?
+
+## 2026-12-10 — Template: CentiPack backport, rulings on the F12/F13 build
+
+- **34 — spec diff applied** as drafted: §4.2 lists Split, FeatureGrid,
+  CardGrid, Stats and Quote; §10 says a change meant to alter nothing is
+  proven with `npm run distdiff`; §13 names the base section set, the absent
+  hero type and the closed prose vocabulary.
+- **35 — `phase-3-proposals` pushed, and a fourth PR opened** onto
+  `phase-3-agent-editing` (#3), in the human's browser. It changes developer
+  files, so it carries the `dev-change` label.
+- **33 — still waiting:** #1, #2 and #3 are open, and `scope`/`urls` become
+  required on `main` only once #3 has merged.

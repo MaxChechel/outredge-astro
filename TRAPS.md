@@ -107,33 +107,6 @@ Not a template default (§12.4). If a client asks for it:
 
 ---
 
-## Traps whose code is not in the template yet
-
-Each moves beside its code when that code exists.
-
-### C33. Astro's `file()` loader fails silently, and serves stale data locally
-
-A YAML error (duplicate key, bad indent) in a `file()` collection is logged and
-the build carries on with no entries: exit 0. Locally it is worse: the content
-cache keeps the last good load, so a broken file can come back as old data. Any
-`file()` collection that matters needs its own guard comparing what is written
-with what loaded.
-
-### C36. Querying an empty content collection warns on every build
-
-`The collection "x" does not exist or is empty`. A warning on every build
-teaches everyone to ignore warnings. Give "empty" an explicit spelling (`{}`)
-and skip the query.
-
-### C37. A GitHub PR opened before its label exists runs the unlabelled path
-
-A workflow job that branches on a PR label (a "developer change" label, say)
-runs its unlabelled path, and fails correctly, when the PR is opened before
-the label exists in the repo. The `labeled` trigger re-runs it once the label
-is added. The label goes on the setup checklist, created before the first PR.
-
----
-
 ## Where every other trap lives
 
 | id | trap | home |
@@ -161,5 +134,8 @@ is added. The label goes on the setup checklist, created before the first PR.
 | C30 | a sizing utility inside a shared component beats the caller's | `src/components/blocks/ItemCard.astro` |
 | C31 | the canonical origin is the host that answers 200 | `src/consts.ts`, `SITE.origin`; README step 1 |
 | C32 | generated collection types are `any` | `src/content.config.ts`, `src/lib/items.ts`; README step 6 |
-| C34 | a `_` file is never routed | `scripts/verify/contracts.mjs`, swept-pages contract |
+| C33 | the `file()` loader fails silently, and serves stale data locally | `src/pages/[redirects].ts`; `scripts/verify/lib/builds.mjs`, `buildWarnings` |
+| C34 | a `_` file is never routed | `scripts/verify/contracts.mjs`, swept-pages contract; `src/pages/[redirects].ts` |
 | C35 | `build.format: 'file'` is a host decision | `astro.config.mjs` |
+| C36 | querying an empty collection warns on every build | `src/pages/[redirects].ts` (`{}` is the one spelling of empty) |
+| C37 | a PR opened before its label exists runs the unlabelled path | `.github/workflows/verify.yml`, `scope` job; README step 9 |

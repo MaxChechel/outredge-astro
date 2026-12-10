@@ -1,0 +1,36 @@
+---
+/**
+ * Short points in a grid: a title and a sentence or two each (§4.2).
+ *
+ * Not cards. A point has no surface of its own: it is separated by a rule
+ * across its top, the same line every divider in the system uses, so a grid of
+ * six reads as one block of text rather than six boxes competing.
+ *
+ * One column, two from sm, three from lg. A count that does not fill the last
+ * row leaves it short, which is what a list does; it is not stretched to fit.
+ */
+interface Props {
+  features: readonly { title: string; body: string }[];
+  /** Document outline. The visual size does not move with it. */
+  headingLevel?: 'h3' | 'h4';
+}
+
+const { features, headingLevel = 'h3' } = Astro.props as Props;
+---
+
+{
+  features.length > 0 && (
+    <ul class="list-bare gap-x-md gap-y-lg grid sm:grid-cols-2 lg:grid-cols-3">
+      {features.map((f) => (
+        <li class="border-line gap-xs pt-sm flex flex-col border-t">
+          {headingLevel === 'h4' ? (
+            <h4 class="text-h6 text-primary">{f.title}</h4>
+          ) : (
+            <h3 class="text-h6 text-primary">{f.title}</h3>
+          )}
+          <p class="text-sm text-secondary">{f.body}</p>
+        </li>
+      ))}
+    </ul>
+  )
+}

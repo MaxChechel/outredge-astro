@@ -10,20 +10,15 @@ import { indexedPaths } from '../lib/routes';
  * styleguide anyway. Dependencies are default-no.
  *
  * The page list is `indexedPaths` (src/lib/routes.ts), DERIVED from the routes
- * that exist and shared with llms.txt so the two cannot disagree about which
- * pages the site has. The exclusions — `_` files, dynamic routes, 404, noindexed
- * paths — are stated there, once.
- *
- * PROJECT: a collection-driven route contributes its own entries. Add them the
- * same way — derived from `getCollection`, never typed out:
- *
- *     const items = await getItems();
- *     const urls = [...indexedPaths, ...items.map((i) => `/items/${i.slug}`)];
+ * that exist and the pages added as content, and shared with llms.txt so the
+ * two cannot disagree about which pages the site has. The exclusions — `_`
+ * files, dynamic routes, 404, noindexed paths — are stated there, once, and a
+ * collection-driven route adds its entries there, not here.
  */
-export const GET: APIRoute = ({ site }) => {
+export const GET: APIRoute = async ({ site }) => {
   if (!site) throw new Error('sitemap.xml: `site` must be set in astro.config.mjs.');
 
-  const urls = indexedPaths
+  const urls = (await indexedPaths())
     .map((path) => `  <url><loc>${new URL(canonicalPath(path), site).href}</loc></url>`)
     .join('\n');
 

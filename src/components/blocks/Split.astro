@@ -1,0 +1,58 @@
+---
+import SectionHeader from './SectionHeader.astro';
+import Button from '../atoms/Button.astro';
+import type { ActionView, PictureView } from '../../lib/site';
+
+/**
+ * Words on one side, a picture on the other (§4.2); stacked on a phone, words
+ * first.
+ *
+ * THE WORDS COME FIRST IN THE DOCUMENT whichever side the picture is drawn on:
+ * `imageSide="start"` moves the picture visually, with `order`, and a screen
+ * reader or a phone still meets the heading before the picture it explains.
+ *
+ * Renders a FRAGMENT — the text column and the figure, side by side — so the
+ * Section that lays it out can make them its direct children and reveal them
+ * in turn (§12.2). That Section draws the 12-column grid the two halves span
+ * (SectionStack.astro, `split`).
+ */
+interface Props {
+  eyebrow?: string;
+  heading: string;
+  lede?: string;
+  body: readonly string[];
+  actions: readonly ActionView[];
+  image: PictureView;
+  imageSide: 'start' | 'end';
+  headingLevel?: 'h2' | 'h3';
+}
+
+const { eyebrow, heading, lede, body, actions, image, imageSide, headingLevel = 'h2' } = Astro.props as Props;
+---
+
+<div class="gap-md flex flex-col md:col-span-6">
+  <SectionHeader eyebrow={eyebrow} heading={heading} lede={lede} headingLevel={headingLevel} />
+  {body.map((p) => <p class="text-body text-secondary measure">{p}</p>)}
+  {
+    actions.length > 0 && (
+      <div class="gap-sm pt-xs flex flex-wrap">
+        {actions.map((a) => (
+          <Button href={a.href} variant={a.variant} external={a.external}>
+            {a.label}
+          </Button>
+        ))}
+      </div>
+    )
+  }
+</div>
+<img
+  src={image.src}
+  srcset={image.srcset}
+  sizes="(min-width: 48rem) min(40rem, 50vw), 100vw"
+  width={image.width}
+  height={image.height}
+  alt={image.alt}
+  loading="lazy"
+  decoding="async"
+  class:list={['border-line w-full rounded-md border md:col-span-6', imageSide === 'start' && 'md:order-first']}
+/>

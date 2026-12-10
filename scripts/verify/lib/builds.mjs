@@ -65,8 +65,13 @@ export function ensureBuild(name) {
  *   - the CSS minifier DROPS a rule it cannot parse and says so in a warning —
  *     that is how every select on the site shipped an invisible popup;
  *   - the glob loader, given two entries on one slug, keeps one and DROPS the
- *     other with a `[WARN]`.
- * So a warning is a failure. The one exclusion is Node's own ExperimentalWarning
+ *     other with a `[WARN]`;
+ *   - the file loader, given YAML it cannot parse, logs an `[ERROR]` and carries
+ *     on — and locally Astro's content cache then serves the LAST GOOD load, so
+ *     the build exits 0 on stale data (TEMPLATE-NOTES C33: measured with a bad
+ *     indent in src/content/redirects.yaml). An `[ERROR]` line in a build that
+ *     exited 0 is the same thing as a warning, only louder.
+ * So a warning, or a logged error, is a failure. The one exclusion is Node's own ExperimentalWarning
  * for TypeScript type stripping, printed by the RUNTIME when astro.config.mjs
  * imports src/consts.ts — a fact about Node 24, not about this build — and the
  * hint line Node prints under it.
@@ -78,7 +83,7 @@ export function buildWarnings(output) {
     const l = lines[i];
     if (/^\(node:\d+\) ExperimentalWarning: Type Stripping is an experimental feature/.test(l)) continue;
     if (/^\(Use `node --trace-warnings \.\.\.` to show where the warning was created\)$/.test(l.trim())) continue;
-    if (!/\[WARN\]|\bwarnings?\b/i.test(l)) continue;
+    if (!/\[WARN\]|\[ERROR\]|\bwarnings?\b/i.test(l)) continue;
     /* Lightning CSS prints a code frame: context lines, then the offending line,
        then a caret line carrying the message. Report the offending line and the
        message, not the context above them. */

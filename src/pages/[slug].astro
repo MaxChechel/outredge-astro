@@ -1,0 +1,32 @@
+---
+/**
+ * Every page added AS CONTENT — a `slug` entry in src/content/pages/ (§5,
+ * "Agent editing" in ARCHITECTURE.md).
+ *
+ * Adding a page is adding a file: `slug: pricing` there builds /pricing here,
+ * lists it in the sitemap and llms.txt (src/lib/routes.ts), and puts it through
+ * the sweep, keyboard and axe checks (scripts/verify/lib/cdp.mjs reads the same
+ * entries). Nothing here changes per page.
+ *
+ * WHAT A SLUG CANNOT BE is stated once, in content.config.ts: a built-in route
+ * (home, contact, 404), a file the build emits (robots.txt, sitemap.xml, …) or
+ * the styleguide. Two entries claiming one slug fail the build in the adapter
+ * (src/lib/site.ts). Either would otherwise be a page silently overwritten by
+ * another.
+ */
+import type { GetStaticPaths } from 'astro';
+import BaseLayout from '../components/shells/BaseLayout.astro';
+import PageHero from '../components/PageHero.astro';
+import SectionStack from '../components/SectionStack.astro';
+import { getNewPages, type PageView } from '../lib/site';
+
+export const getStaticPaths = (async () =>
+  (await getNewPages()).map((page) => ({ params: { slug: page.path.slice(1) }, props: { page } }))) satisfies GetStaticPaths;
+
+const { page } = Astro.props as { page: PageView };
+---
+
+<BaseLayout title={page.title} description={page.description} ogImage={page.ogImage}>
+  <PageHero page={page} split={Boolean(page.lede)} />
+  <SectionStack sections={page.sections} />
+</BaseLayout>
