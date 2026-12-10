@@ -390,4 +390,34 @@ const redirects = defineCollection({
   schema: redirectSchema,
 });
 
-export const collections = { items, pages, posts, site, redirects };
+/**
+ * BRAND: src/content/brand/brand.md, one entry. How the site sounds and what its
+ * pictures show, written by the people who own the site. Nothing renders it:
+ * whoever writes words for the site reads it first (AGENTS.md, Editing mode),
+ * and the schema keeps it in a shape an agent can follow rule by rule.
+ */
+const brandSchema = z
+  .object({
+    /** How the site sounds, one rule per line: "Short sentences. One idea each." */
+    voice: z.array(z.string().min(1)).min(1),
+    /**
+     * Words the site always uses, and the ones it never does. `use` is the
+     * word to write; `not` lists what to write instead of it, never. `why` is
+     * optional, for the reader who wonders.
+     */
+    terms: z
+      .array(z.object({ use: z.string().min(1), not: z.array(z.string().min(1)).min(1), why: z.string().optional() }).strict())
+      .default([]),
+    /** What the site's pictures show, and how their alt text is written, one rule per line. */
+    pictures: z.array(z.string().min(1)).min(1),
+  })
+  .strict();
+
+export type BrandData = z.infer<typeof brandSchema>;
+
+const brand = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/brand' }),
+  schema: brandSchema,
+});
+
+export const collections = { items, pages, posts, site, redirects, brand };
