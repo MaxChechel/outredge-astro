@@ -3,9 +3,11 @@
    for any word it recognises — so the repo's own documentation (WORKLOG,
    ARCHITECTURE, README, TRAPS) and the verify harness were shipping CSS nothing
    used: 13 rules, from prose about classes. They are not markup. Asserted by
-   the `unused rules` check. */
+   the `unused rules` check. The agent skills are documentation too, and the
+   new-section skill names a bracketed class to say it fails. */
 @source not "../../*.md";
 @source not "../../scripts";
+@source not "../../.claude";
 @import './springs.css';
 
 /* ==========================================================================
@@ -690,7 +692,7 @@
     font-weight: var(--font-weight-regular);
     line-height: var(--leading-body);
     letter-spacing: var(--tracking-normal);
-    text-wrap: pretty;
+    text-wrap-style: pretty;
     /* An unbreakable token — a product name, an address, a URL — otherwise
        pushes straight out of its box. It does not scroll the page, so the
        page-level sweep never sees it. `break-word` only breaks a word that has
@@ -807,7 +809,7 @@
   .text-h5,
   .text-h6 {
     font-weight: var(--font-weight-medium);
-    text-wrap: balance;
+    text-wrap-style: balance;
   }
 
   .text-h1 {
@@ -846,6 +848,10 @@
     letter-spacing: var(--tracking-normal);
   }
 
+  /* The wrap STYLE longhand, never its shorthand (TRAPS C38): the shorthand
+     also resets the wrap MODE, so a link in a no-wrap row wrapped anyway, and
+     a menu too wide for 992 px grew a second line instead of an overflow the
+     sweep could see. */
   .text-large,
   .text-body,
   .text-sm,
@@ -853,7 +859,7 @@
     font-weight: var(--font-weight-regular);
     line-height: var(--leading-body);
     letter-spacing: var(--tracking-normal);
-    text-wrap: pretty;
+    text-wrap-style: pretty;
   }
 
   .text-large { font-size: var(--text-large); }
@@ -906,7 +912,7 @@
      they bind to the text they introduce rather than float between blocks. */
   .prose :is(h2, h3, h4) {
     color: var(--text-primary);
-    text-wrap: balance;
+    text-wrap-style: balance;
   }
 
   .prose > :is(h2, h3, h4) + * {

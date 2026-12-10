@@ -2,6 +2,7 @@ import { getCollection, type CollectionEntry } from 'astro:content';
 import { getImage } from 'astro:assets';
 import type { PageData, SiteData } from '../content.config';
 import type { SectionInput } from '../schema/sections';
+import { PROJECT_SECTION_TYPES, type ProjectSectionInput } from '../schema/project-sections';
 import { SITE, isNoindexed } from '../consts';
 import { getItems, type ItemView } from './items';
 import { routed, type NavItem, type NavLink } from '../data/navigation';
@@ -50,8 +51,29 @@ export interface ActionView extends LinkView {
   variant: 'primary' | 'secondary';
 }
 
+/**
+ * A PROJECT section's view, derived from its schema by shape (§13): a picture
+ * becomes a sized picture, a list of actions becomes buttons and links, a link
+ * becomes a link or nothing (its page is not built), and the rest passes
+ * through. Section mode adds types without touching this file; `toProjectView`
+ * below is the same mapping at run time.
+ */
+type ViewOf<T> = T extends { src: ImageMetadata; alt: string }
+  ? PictureView
+  : T extends readonly (infer U)[]
+    ? U extends { label: string; href: string; style: 'button' | 'link' }
+      ? ActionView[]
+      : ViewOf<U>[]
+    : T extends { label: string; href: string }
+      ? LinkView | undefined
+      : T extends object
+        ? { [K in keyof T]: ViewOf<T[K]> }
+        : T;
+export type ProjectSectionView = ViewOf<ProjectSectionInput>;
+
 /** Every section but the CTA can set its band's theme (src/schema/sections.ts, `band`). */
 export type SectionView = (
+  | ProjectSectionView
   | { type: 'items'; eyebrow?: string; heading: string; lede?: string; items: ItemView[] }
   | { type: 'faq'; eyebrow?: string; heading: string; lede?: string; items: { question: string; answer: string[] }[] }
   | {
@@ -221,7 +243,32 @@ const proseHtml = (entry: PageEntry): string =>
     'A picture goes in a `split` or `cards` section',
   );
 
+/** Is this one of the project's own types (src/schema/project-sections.ts)? */
+export const isProjectSection = <T extends { type: string }>(s: T): s is Extract<T, { type: ProjectSectionInput['type'] }> =>
+  PROJECT_SECTION_TYPES.includes(s.type);
+
+/** A project section's pictures are laid out by its own component, anywhere from a card to the full container. */
+const PROJECT_WIDTHS = [480, 800, 1280];
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isPictureInput = (v: unknown): v is { src: ImageMetadata; alt: string } =>
+  isRecord(v) && typeof v.alt === 'string' && isRecord(v.src) && 'width' in v.src && 'format' in v.src;
+const isLinkInput = (v: unknown): v is { label: string; href: string } =>
+  isRecord(v) && typeof v.label === 'string' && typeof v.href === 'string';
+const isActionInput = (v: unknown): v is { label: string; href: string; style: 'button' | 'link' } =>
+  isLinkInput(v) && ((v as { style?: unknown }).style === 'button' || (v as { style?: unknown }).style === 'link');
+
+/** `ViewOf` at run time: the same mapping, by the same shapes. */
+async function toProjectView(v: unknown): Promise<unknown> {
+  if (Array.isArray(v)) return v.length > 0 && v.every(isActionInput) ? toActions(v) : Promise.all(v.map(toProjectView));
+  if (isPictureInput(v)) return toPicture(v, PROJECT_WIDTHS);
+  if (isLinkInput(v)) return routed(v) ? toLink(v) : undefined;
+  if (isRecord(v)) return Object.fromEntries(await Promise.all(Object.entries(v).map(async ([k, x]) => [k, await toProjectView(x)])));
+  return v;
+}
+
 async function toSection(s: SectionInput, entry: PageEntry): Promise<SectionView> {
+  if (isProjectSection(s)) return (await toProjectView(s)) as SectionView;
   switch (s.type) {
     case 'items':
       return { ...s, items: await getItems() };

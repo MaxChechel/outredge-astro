@@ -36,6 +36,10 @@ interface Props {
 
 const { src, aspect = '16/9', label, class: className } = Astro.props as Props;
 
+/* A closed set maps to complete literal classes, like every other variant
+   (§4.2: no inline style). The scanner reads these strings as written. */
+const ASPECT = { '16/9': 'aspect-16/9', '3/2': 'aspect-3/2', '1/1': 'aspect-1/1' } as const;
+
 if (!label) throw new Error(`Clip "${src}" is missing its required \`label\`.`);
 
 const posters = import.meta.glob<{ default: ImageMetadata }>('../../assets/posters/*.{jpg,jpeg,png,webp}', {
@@ -52,10 +56,7 @@ const poster = await getImage({ src: entry.default, format: 'webp', width: 1280 
 ---
 
 <figure class:list={['clip', className]} data-clip>
-  <div
-    class="border-line bg-subtle relative overflow-hidden rounded-md border"
-    style={`aspect-ratio: ${aspect};`}
-  >
+  <div class:list={['border-line bg-subtle relative overflow-hidden rounded-md border', ASPECT[aspect]]}>
     <video
       data-src={videoUrl(src)}
       poster={poster.src}

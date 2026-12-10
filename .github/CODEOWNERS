@@ -1,0 +1,16 @@
+# Who must approve a change to these paths (ARCHITECTURE §13).
+#
+# Section mode adds one section type: its component and its schema. Verify
+# proves it is built from the kit; only a person can say it looks right. So the
+# project's DESIGN OWNER (whoever owns how the site looks, not necessarily a
+# developer) owns these paths, and branch protection's "Require review from
+# Code Owners" makes their approval of the preview a condition of merging.
+#
+# PROJECT: replace @PROJECT_design_owner with the design owner's GitHub login or
+# team (@org/team), at handover (README). The placeholder cannot be a real
+# account, so until it is replaced GitHub marks these lines as an unknown owner
+# and no approval is required: the gate is OFF until this is done. On a private
+# repo, required code-owner reviews need a paid GitHub plan.
+
+/src/components/sections/       @PROJECT_design_owner
+/src/schema/project-sections.ts  @PROJECT_design_owner

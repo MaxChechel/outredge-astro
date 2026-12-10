@@ -1,6 +1,7 @@
 # The gate every change passes before it can reach `main`. Three jobs:
 #
-#   scope   a content change touches only content (scripts/verify/edit-scope.mjs)
+#   scope   an edit stays in its lane: content, or content plus one section
+#           type (scripts/verify/edit-scope.mjs, ARCHITECTURE §13)
 #   urls    no published URL disappears without a redirect (scripts/verify/urls.mjs)
 #   verify  `npm run verify` (ARCHITECTURE §9) on a clean checkout
 #
@@ -32,8 +33,9 @@ permissions:
   contents: read
 
 jobs:
-  # Content PRs may only touch content. A PR a developer labels `dev-change`
-  # skips the allowlist and still runs the full harness.
+  # An edit touches content, or content plus Section mode's paths (which
+  # CODEOWNERS hands to the design owner). A PR a developer labels
+  # `dev-change` skips the lanes and still runs the full harness.
   #
   # THE LABEL MUST EXIST BEFORE THE FIRST PR (TEMPLATE-NOTES C37). A PR opened
   # while the repo has no `dev-change` label runs the unlabelled path and fails,
@@ -48,12 +50,12 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - name: Content-only scope
+      - name: Edit scope (content or section lane)
         if: ${{ !contains(github.event.pull_request.labels.*.name, 'dev-change') }}
         run: node scripts/verify/edit-scope.mjs origin/${{ github.base_ref }}
       - name: Developer change (scope check skipped by label)
         if: ${{ contains(github.event.pull_request.labels.*.name, 'dev-change') }}
-        run: echo "Labelled dev-change, so the content allowlist does not apply. The full harness still runs."
+        run: echo "Labelled dev-change, so the edit lanes do not apply. The full harness still runs."
 
   # No published URL may disappear without a redirect (ARCHITECTURE §8). Builds
   # the base branch and this one and compares the sitemaps. NOT skipped by

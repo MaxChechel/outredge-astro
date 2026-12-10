@@ -10,7 +10,8 @@
 // failure here reads as a design violation rather than as a broken test.
 
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { dirname, join, relative, resolve as resolvePath } from 'node:path';
 import { result, line, passed } from './lib/report.mjs';
 import { ensureBuild, servedFiles } from './lib/builds.mjs';
 import { isMain } from './lib/main.mjs';
@@ -1261,30 +1262,32 @@ function sitemapMatchesThePages() {
  * §13 — EVERY SECTION TYPE IS DRAWN ON THE GALLERY PAGE.
  *
  * `/sections` (src/content/pages/sections.md) draws each section type once, and
- * that is how a type gets rendered at all seven widths, read by axe and tabbed
+ * that is how a type gets rendered at every §9 width, read by axe and tabbed
  * through on every verify: a type no page uses is code nothing checks. The spec
  * said so and nothing held it — a type added to src/schema/sections.ts and never
  * written into the gallery would ship unswept until a client's page first used
  * it, in production.
  *
- * Read from SOURCE, both ends: the types are the `type: z.literal('…')` members
- * of the section union (base and project types live in one file), and the page's
- * types are its front matter's `- type:` lines. That the page itself is built and
- * swept is `swept pages cover the build`'s job.
+ * Read from SOURCE, both ends: the types are the section schemas themselves,
+ * base (src/schema/sections.ts) and project (src/schema/project-sections.ts),
+ * loaded by lib/section-fields.mjs; the page's types are its front matter's
+ * `- type:` lines. That the page itself is built and swept is `swept pages
+ * cover the build`'s job.
  */
 function everySectionTypeIsDrawn() {
   const notes = [];
   let checks = 0;
   let failures = 0;
 
-  const SCHEMA = 'src/schema/sections.ts';
-  const types = [...readFileSync(SCHEMA, 'utf8').matchAll(/\btype:\s*z\.literal\(\s*'([a-z][\w-]*)'\s*\)/g)].map((m) => m[1]);
+  const schemas = sectionSchemas();
   checks++;
-  if (types.length === 0) {
+  if (!schemas.ok || schemas.types.length === 0) {
     failures++;
-    notes.push(`${SCHEMA}: no \`type: z.literal('…')\` found — this contract can no longer read the section types. Fix the contract, not the schema.`);
+    notes.push(`could not read the section types: ${schemas.ok ? 'none found' : schemas.error}. Fix the contract, not the schema.`);
     return { checks, failures, notes };
   }
+  const types = schemas.types.map((t) => t.type);
+  const origin = Object.fromEntries(schemas.types.map((t) => [t.type, t.origin === 'project' ? 'src/schema/project-sections.ts' : 'src/schema/sections.ts']));
 
   const dir = 'src/content/pages';
   const gallery = readdirSync(dir)
@@ -1308,11 +1311,288 @@ function everySectionTypeIsDrawn() {
     if (drawn.has(type)) continue;
     failures++;
     notes.push(
-      `section type "${type}" (${SCHEMA}) is not drawn on /sections. Add a band of it to ${gallery.file} — ` +
+      `section type "${type}" (${origin[type]}) is not drawn on /sections. Add a band of it to ${gallery.file} — ` +
         'realistic copy at the length the layout is drawn for — so every verify renders and checks it.',
     );
   }
   if (failures === 0) notes.push(`${types.length} section type(s), each drawn on /sections (${gallery.file})`);
+  return { checks, failures, notes };
+}
+
+/* ------------------------------------------------------------------------
+   §13 SECTION MODE. A project section type is built from the kit and nothing
+   else. These four contracts are what make "composed from the base kit" a
+   check rather than a hope; each was run red before it counted.
+   ------------------------------------------------------------------------ */
+
+const SECTIONS_DIR = 'src/components/sections';
+
+/** The project section components, flat: Section mode adds files, never folders. */
+function sectionComponentFiles() {
+  if (!existsSync(SECTIONS_DIR)) return { files: [], folders: [] };
+  const files = [];
+  const folders = [];
+  for (const entry of readdirSync(SECTIONS_DIR)) {
+    const full = join(SECTIONS_DIR, entry);
+    if (statSync(full).isDirectory()) folders.push(full);
+    else files.push(full);
+  }
+  return { files, folders };
+}
+
+const frontmatterOf = (source) => /^---\n([\s\S]*?)\n---/.exec(source)?.[1] ?? '';
+
+/**
+ * §13 — A SECTION COMPONENT IMPORTS ONLY THE KIT.
+ *
+ * An explicit allowlist, not a denylist: the agent that writes a section type
+ * is the one most likely to reach for something new, and a list of what is
+ * forbidden is a list of what it has not thought of yet. Allowed:
+ *
+ *   - value imports from src/components/atoms/ and src/components/blocks/;
+ *   - `astro:assets`;
+ *   - `import type` from src/lib/ and src/schema/ (the view types);
+ *   - ProjectSection.astro alone may import its sibling section components.
+ *
+ * Never Section itself (SectionStack wraps every type in it; a second one
+ * nests bands), never a script, never a package. A dynamic `import()`,
+ * `import.meta.glob`, `Astro.glob` or `require` fails outright: none of them
+ * can be checked against the list.
+ */
+function sectionImportsAllowlisted() {
+  const notes = [];
+  let checks = 0;
+  let failures = 0;
+  const fail = (msg) => {
+    failures++;
+    notes.push(msg);
+  };
+
+  const { files, folders } = sectionComponentFiles();
+  for (const folder of folders) {
+    checks++;
+    fail(`${folder}: a folder inside ${SECTIONS_DIR}. Section types are flat files, one per type (§13); move it up.`);
+  }
+
+  const KIT = ['src/components/atoms/', 'src/components/blocks/'];
+  const TYPES = ['src/lib/', 'src/schema/'];
+  let imports = 0;
+
+  for (const file of files) {
+    checks++;
+    if (!file.endsWith('.astro')) {
+      fail(`${file}: not a .astro component. ${SECTIONS_DIR} holds section components only (§13).`);
+      continue;
+    }
+    const source = readFileSync(file, 'utf8');
+    const isSwitch = file.endsWith('/ProjectSection.astro');
+
+    for (const [pattern, what] of [
+      [/\bimport\s*\(/, 'a dynamic `import()`'],
+      [/import\.meta\.glob/, '`import.meta.glob`'],
+      [/Astro\.glob/, '`Astro.glob`'],
+      [/\brequire\s*\(/, '`require()`'],
+    ]) {
+      if (pattern.test(source)) fail(`${file}: uses ${what}. A section imports statically from the kit, so the list can be checked (§13).`);
+    }
+
+    const fm = frontmatterOf(source);
+    for (const m of fm.matchAll(/^\s*import\s+(?:(type)\s+)?([\s\S]*?)\s+from\s+['"]([^'"]+)['"]|^\s*import\s+['"]([^'"]+)['"]/gm)) {
+      imports++;
+      const typeOnly = Boolean(m[1]);
+      const spec = m[3] ?? m[4];
+      if (m[4]) {
+        fail(`${file}: side-effect import '${spec}'. A section component runs no script of its own; a block that needs one owns it (§13).`);
+        continue;
+      }
+      if (spec === 'astro:assets') continue;
+      if (!spec.startsWith('.')) {
+        fail(`${file}: imports '${spec}'. Packages are not in the kit; a section is composed from atoms and blocks (§13).`);
+        continue;
+      }
+      const target = relative(process.cwd(), resolvePath(dirname(file), spec)).split('\\').join('/');
+      if (target === 'src/components/Section.astro') {
+        fail(`${file}: imports Section. SectionStack already wraps every section type in one; a second nests the band (§13).`);
+        continue;
+      }
+      if (KIT.some((dir) => target.startsWith(dir))) continue;
+      if (typeOnly && TYPES.some((dir) => target.startsWith(dir))) continue;
+      if (isSwitch && target.startsWith(`${SECTIONS_DIR}/`) && target.endsWith('.astro') && !target.slice(SECTIONS_DIR.length + 1).includes('/')) continue;
+      fail(
+        `${file}: imports '${spec}' (${target}). A section component may import atoms and blocks, astro:assets, ` +
+          `and types (\`import type\`) from src/lib/ and src/schema/ (§13). If the kit cannot build it, it needs a developer.`,
+      );
+    }
+  }
+
+  if (!failures) notes.push(`${files.length} section component(s), ${imports} import(s), each from the kit`);
+  return { checks, failures, notes };
+}
+
+/**
+ * §13 — A SECTION COMPONENT IS MARKUP AND CLASSES.
+ *
+ * No `style` attribute, no `<style>`, no `<script>`, no `set:html`, no
+ * `is:inline`, no `define:vars`. Each is a way to put a value on the page that
+ * is not a token: the design system's guarantees (contrast, spacing, type,
+ * motion, the CSP) are made by the kit and hold only for what the kit draws.
+ */
+function sectionMarkupIsKitOnly() {
+  const notes = [];
+  let checks = 0;
+  let failures = 0;
+  const FORBIDDEN = [
+    [/\sstyle\s*=/, 'a `style` attribute'],
+    [/<style\b/i, 'a `<style>` block'],
+    [/<script\b/i, 'a `<script>`'],
+    [/\bset:html\b/, '`set:html`'],
+    [/\bis:inline\b/, '`is:inline`'],
+    [/\bdefine:vars\b/, '`define:vars`'],
+  ];
+  const { files } = sectionComponentFiles();
+  for (const file of files.filter((f) => f.endsWith('.astro'))) {
+    const body = readFileSync(file, 'utf8').replace(/^---\n[\s\S]*?\n---/, '');
+    for (const [pattern, what] of FORBIDDEN) {
+      checks++;
+      if (pattern.test(body)) {
+        failures++;
+        notes.push(`${file}: has ${what}. A section component is markup and kit classes only (§13); a value the tokens do not have needs a developer.`);
+      }
+    }
+  }
+  if (!failures) notes.push(`${files.length} section component(s): markup and classes only`);
+  return { checks, failures, notes };
+}
+
+/**
+ * §4.2 — NO INLINE STYLE IN A COMPONENT, BUT ONE.
+ *
+ * A `style` attribute is a value outside the tokens that no utility check
+ * sees. The one exception is declared, with its reason; a declaration whose
+ * file no longer needs it fails too, so the list cannot rot into permission.
+ * Pages under src/pages/ (the styleguide's swatches draw raw token values) are
+ * out of scope: they are not components and Section mode cannot write them.
+ */
+const INLINE_STYLE_DECLARED = {
+  'src/components/atoms/ClientLogo.astro':
+    "each logo's aspect ratio comes from its own SVG viewBox, read at build time; a closed set of classes cannot hold every client's mark.",
+};
+
+function noInlineStyleInComponents() {
+  const notes = [];
+  let checks = 0;
+  let failures = 0;
+  const seen = new Set();
+  for (const file of componentFiles()) {
+    checks++;
+    const body = readFileSync(file, 'utf8').replace(/^---\n[\s\S]*?\n---/, '');
+    if (!/\sstyle\s*=/.test(body)) continue;
+    const key = file.split('\\').join('/');
+    if (INLINE_STYLE_DECLARED[key]) {
+      seen.add(key);
+      notes.push(`${key}: inline style, declared — ${INLINE_STYLE_DECLARED[key]}`);
+      continue;
+    }
+    failures++;
+    notes.push(`${key}: a \`style\` attribute. Use a token utility, or map a closed set of values to literal classes (Clip's aspect does). §4.2.`);
+  }
+  for (const key of Object.keys(INLINE_STYLE_DECLARED)) {
+    if (seen.has(key)) continue;
+    checks++;
+    failures++;
+    notes.push(`${key}: declared as the inline-style exception but has no \`style\` attribute. Remove the declaration in contracts.mjs.`);
+  }
+  notes.push(`${componentFiles().length} component(s) scanned; src/pages/ is out of scope`);
+  return { checks, failures, notes };
+}
+
+/**
+ * §13 — EVERY SECTION FIELD OF FREE TEXT HAS A MAXIMUM.
+ *
+ * A layout is drawn for the copy it has. Short fixed-layout fields (eyebrows,
+ * headings, titles, labels, captions, attributions) carry a cap from CAPS in
+ * src/schema/fields.ts; long text carries the generous LONG ceiling. A string
+ * with no maximum is a field nobody measured. An untyped field (`z.any()`,
+ * `z.unknown()`, a custom type other than the collection's image) is a field
+ * nothing checks at all, and fails too.
+ *
+ * Walks the schemas themselves (lib/section-fields.mjs), base and project, so
+ * a project type is held to the same rule the moment it is added.
+ */
+let schemaReport;
+/** The section schemas, base and project, as lib/section-fields.mjs reads them. Run once. */
+function sectionSchemas() {
+  if (schemaReport) return schemaReport;
+  const run = spawnSync(process.execPath, ['scripts/verify/lib/section-fields.mjs'], { encoding: 'utf8' });
+  if (run.status !== 0) {
+    const err = run.stderr.split('\n').filter((l) => !/ExperimentalWarning|--trace-warnings/.test(l)).join('\n').trim();
+    schemaReport = { ok: false, error: err.slice(-600) };
+  } else {
+    schemaReport = { ok: true, ...JSON.parse(run.stdout) };
+  }
+  return schemaReport;
+}
+
+function sectionFieldsCapped() {
+  const notes = [];
+  const schemas = sectionSchemas();
+  if (!schemas.ok) return { checks: 1, failures: 1, notes: [`could not load the section schemas: ${schemas.error}`] };
+  const { types, fields, untyped } = schemas;
+  let failures = 0;
+  for (const f of fields) {
+    if (f.max != null) continue;
+    failures++;
+    notes.push(
+      `${f.path}: a string with no maximum. Use short(CAPS.<role>) for a field set in a fixed layout, ` +
+        'or long() for running text (src/schema/fields.ts).',
+    );
+  }
+  for (const u of untyped) {
+    failures++;
+    notes.push(`${u.path}: typed as \`${u.type}\`. Give it a real type, so the build can check what is written in it.`);
+  }
+  const project = types.filter((t) => t.origin === 'project').length;
+  if (!failures) notes.push(`${types.length} section type(s) (${project} project), ${fields.length} string field(s), every one capped`);
+  return { checks: fields.length + untyped.length, failures, notes };
+}
+
+/**
+ * §9 — NOTHING SETS THE `text-wrap` SHORTHAND.
+ *
+ * Paid for. `text-wrap` is shorthand for `text-wrap-mode` AND
+ * `text-wrap-style`, so `text-wrap: pretty` on `.text-sm` also set the mode
+ * back to `wrap`. The desktop nav's `whitespace-nowrap` row inherited
+ * `nowrap`, every link in it reset it, and a menu too full for 992 px grew a
+ * second and third line instead of overflowing: no scroll, no offender,
+ * nothing for the sweep to see. Type styles set `text-wrap-style` only.
+ *
+ * Read from the BUILT CSS, because Tailwind's `text-balance` and
+ * `text-pretty` utilities emit the same shorthand and never appear in a
+ * stylesheet anyone wrote. `text-wrap-mode` and `text-wrap-style` are fine.
+ */
+function noTextWrapShorthand() {
+  const notes = [];
+  let checks = 0;
+  let failures = 0;
+  const SHORTHAND = /(?<![\w-])text-wrap\s*:\s*[^;}]+/g;
+
+  for (const file of servedFiles(DIST)) {
+    const ext = file.split('.').pop().toLowerCase();
+    if (ext !== 'css' && ext !== 'html') continue;
+    let css = readFileSync(join(DIST, file), 'utf8');
+    if (ext === 'html') css = [...css.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => m[1]).join('\n');
+    if (!css) continue;
+    checks++;
+    const hits = [...css.matchAll(SHORTHAND)].map((m) => m[0].trim());
+    if (hits.length) {
+      failures++;
+      notes.push(
+        `${file}: sets the \`text-wrap\` shorthand (${[...new Set(hits)].join(', ')}). It resets the wrap mode, so a ` +
+          'nowrap row wraps anyway. Use `text-wrap-style` in a type style, and drop Tailwind `text-balance` / `text-pretty`.',
+      );
+    }
+  }
+  if (!failures) notes.push(`${checks} stylesheet(s) scanned; wrap mode is only ever set by \`white-space\` / \`text-wrap-mode\``);
   return { checks, failures, notes };
 }
 
@@ -1321,6 +1601,10 @@ const CONTRACTS = [
   ['reveal runs before DOMContentLoaded (§12.2)', revealRunsBeforeDomContentLoaded],
   ['swept pages cover the build', sweptPagesCoverTheBuild],
   ['every section type drawn (§13)', everySectionTypeIsDrawn],
+  ['section imports are the kit (§13)', sectionImportsAllowlisted],
+  ['section markup is classes only (§13)', sectionMarkupIsKitOnly],
+  ['section fields are capped (§13)', sectionFieldsCapped],
+  ['no inline style in components (§4.2)', noInlineStyleInComponents],
   ['404 page ships', notFoundPageShips],
   ['llms.txt resolves', llmsTxtResolves],
   ['sitemap matches the pages', sitemapMatchesThePages],
@@ -1332,6 +1616,7 @@ const CONTRACTS = [
   ['redirects are sound', redirectsAreSound],
   ['CSP matches the site', cspMatchesTheSite],
   ['no comments shipped', noCommentsShipped],
+  ['no `text-wrap` shorthand (§9)', noTextWrapShorthand],
 ];
 
 export function contracts() {

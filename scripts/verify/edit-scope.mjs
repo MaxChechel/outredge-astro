@@ -1,16 +1,21 @@
-// EDIT-SCOPE CHECK: a content change may only touch content.
+// EDIT-SCOPE CHECK: a change made by editing stays in its lane.
 //
 // In Editing mode (AGENTS.md) whoever edits the site — a person, or their own
 // Claude — works through pull requests. The schema (src/content.config.ts) and
-// `npm run verify` decide whether a content change is VALID; this decides
-// whether the change is CONTENT at all. Without it, an agent asked to "make the
-// FAQ look tighter" can reach into a component or global.css, verify can pass,
-// and the system drifts one green PR at a time.
+// `npm run verify` decide whether a change is VALID; this decides which KIND of
+// change it is. Without it, an agent asked to "make the FAQ look tighter" can
+// reach into a component or global.css, verify can pass, and the system drifts
+// one green PR at a time.
 //
-// So the rule is an allowlist of paths, read from the PR's diff against its
-// base. Anything outside it fails, with the offending paths printed. A PR that
-// genuinely needs code is a developer change and says so with the `dev-change`
-// label, which the workflow reads before running this at all.
+// Three lanes, read from the PR's diff against its base (§13):
+//
+//   content   only content paths. Passes.
+//   section   content plus Section mode's paths: one new section type's
+//             component and schema. Passes, and says it needs the design
+//             owner, whose review CODEOWNERS and branch protection require.
+//   anything  else fails, with the offending paths printed. A PR that
+//             genuinely needs code is a developer change and says so with the
+//             `dev-change` label, which the workflow reads before running this.
 //
 // A guard against drift, not against a hostile actor: anyone with write access
 // can add the label. That is the right trade for a team editing its own site;
@@ -18,7 +23,8 @@
 // side effect.
 //
 // Usage: node scripts/verify/edit-scope.mjs <base-ref>   (e.g. origin/main)
-// Exit 0 every change is content, 1 something is not, 2 the check could not run.
+// Exit 0 the change is in the content or section lane, 1 it is in neither,
+// 2 the check could not run.
 
 import { spawnSync } from 'node:child_process';
 
@@ -52,6 +58,23 @@ const RULES = [
   },
 ];
 
+/**
+ * Section mode's paths (§13): one section type is a component and a schema.
+ * ProjectSection.astro, the project types' switch, is a component in the same
+ * folder. Flat files only: a folder in src/components/sections/ is not a
+ * section type, and verify's section contracts fail it too.
+ */
+const SECTION_RULES = [
+  {
+    match: /^src\/components\/sections\/[^/]+\.astro$/,
+    why: "A section type's component, or the project types' switch. Verify checks it imports only the kit and draws only classes.",
+  },
+  {
+    match: /^src\/schema\/project-sections\.ts$/,
+    why: "The project section types' schemas. Verify checks every field is capped.",
+  },
+];
+
 const base = process.argv[2];
 if (!base || base.startsWith('-')) {
   console.error('edit-scope: pass the base ref, e.g. `node scripts/verify/edit-scope.mjs origin/main`.');
@@ -82,19 +105,34 @@ if (changed.length === 0) {
 }
 
 const verdict = (path) => RULES.find((rule) => rule.match.test(path));
-const outside = changed.filter((path) => !verdict(path)?.allowed);
+const isContent = (path) => verdict(path)?.allowed === true;
+const sectionRule = (path) => SECTION_RULES.find((rule) => rule.match.test(path));
 
-console.log(`edit-scope: ${changed.length} changed file(s) checked against the content allowlist.`);
+const section = changed.filter((path) => !isContent(path) && sectionRule(path));
+const outside = changed.filter((path) => !isContent(path) && !sectionRule(path));
+
+console.log(`edit-scope: ${changed.length} changed file(s) checked against the content and section lanes.`);
 if (outside.length) {
-  console.error('\nedit-scope: FAILED. These files are outside what a content edit may change:\n');
+  console.error('\nedit-scope: FAILED. These files are outside what an edit may change:\n');
   for (const path of outside) {
     const rule = verdict(path);
     console.error(`  ${path}${rule ? ` — ${rule.why}` : ''}`);
   }
   console.error(
-    '\nIf the request really needs a code change, it is a developer change: revert these files' +
+    '\nAn edit changes content, or content plus one section type (src/components/sections/,' +
+      '\nsrc/schema/project-sections.ts). Anything else is a developer change: revert these files' +
       '\nand ask a developer, or (developers only) add the `dev-change` label to this PR.',
   );
   process.exit(1);
 }
-console.log('edit-scope: passed. Every change is content.');
+if (section.length) {
+  console.log('\nedit-scope: passed, in the SECTION lane. These files are a section type (§13):\n');
+  for (const path of section) console.log(`  ${path} — ${sectionRule(path).why}`);
+  const note =
+    'A section change needs the design owner: CODEOWNERS names them for these paths, and the PR merges only after they approve the preview.';
+  console.log(`\n${note}`);
+  // An annotation on the run, so the reviewer sees the lane without opening the log.
+  if (process.env.GITHUB_ACTIONS) console.log(`::notice title=Section change::${note}`);
+  process.exit(0);
+}
+console.log('edit-scope: passed, in the CONTENT lane. Every change is content.');

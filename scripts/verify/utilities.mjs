@@ -168,8 +168,8 @@ export function utilities() {
 
 const UNUSED_BY_DESIGN = [
   {
-    names: ['clip', 'clip-toggle', 'clip-icon', 'is-playing'],
-    why: 'Clip, the MDX vocabulary video, is on no page in the starter; its rules ship for the project whose content uses it.',
+    names: ['clip', 'clip-toggle', 'clip-icon', 'is-playing', 'aspect-16/9', 'aspect-1/1'],
+    why: "Clip, the MDX vocabulary video, is on no page in the starter; its rules ship for the project whose content uses it. Its aspect prop maps to literal classes (no inline style, §13), and only 3/2 is also used elsewhere.",
   },
   {
     names: ['pt-section-sm', 'pb-section-sm'],

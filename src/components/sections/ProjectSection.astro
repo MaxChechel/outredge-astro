@@ -1,0 +1,51 @@
+---
+/**
+ * PROJECT SECTIONS: this project's own section types, one branch each (§13,
+ * Section mode in AGENTS.md). Section mode adds a branch here for each type it
+ * adds to src/schema/project-sections.ts.
+ *
+ * SectionStack hands every project type here, already inside the Section every
+ * project type gets:
+ *
+ *   <Section theme={s.theme} space="lg" innerClass="gap-lg flex flex-col" reveal>
+ *
+ * so a section component draws its band's CONTENT and never imports Section.
+ * Its top-level elements are the Section's direct children, and they are what
+ * arrives when the band scrolls in.
+ *
+ * The switch is exhaustive: a project type with no branch fails `astro check`
+ * at the `never` line. A project with no project types at all (the example
+ * `steps` removed) has nothing to switch on: its body is only
+ * `{unhandled(section as never)}`, and the switch comes back with its first
+ * type.
+ */
+import Steps from './Steps.astro';
+import type { ProjectSectionView } from '../../lib/site';
+
+interface Props {
+  section: ProjectSectionView;
+}
+
+const { section } = Astro.props as Props;
+
+/**
+ * Fails the type check when a project type has no branch above. It takes the
+ * TYPE, not the section: with one project type the union has one member, and
+ * TypeScript narrows a discriminant to `never` in `default` but not a
+ * one-member object.
+ */
+const unhandled = (type: never): never => {
+  throw new Error(`ProjectSection: no branch for section type ${JSON.stringify(type)}`);
+};
+---
+
+{
+  (() => {
+    switch (section.type) {
+      case 'steps':
+        return <Steps section={section} />;
+      default:
+        return unhandled(section.type);
+    }
+  })()
+}

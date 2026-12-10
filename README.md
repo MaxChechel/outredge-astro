@@ -60,19 +60,19 @@ real output:
 | unused rules | the other direction: every class the built CSS targets is used by some shipped build's markup or set by a shipped script. The scanner reads comments as text, so naming a utility in prose ships its rule; the residue that existed when the check was written is declared by exact name |
 | arbitrary values | every arbitrary utility in the built CSS — `p-[13px]`, `max-w-(--x)`, `[mask-type:alpha]`, `max-[600px]:` — is declared with a reason in `ARBITRARY_BY_DESIGN`, used once in `src/`, and still compiled. One that reads a token kept out of `@theme` (`max-w-(--container-narrow)`) fails as a leak and cannot be declared: it rebuilds what token placement forbids |
 | JS census | every script in `dist` is named, justified and inside its gzipped budget. An undeclared one fails the run |
-| overflow + structure | no horizontal overflow at 320/360/390/430/768/1024/1440, exactly one `h1` and it is the first heading, zero heading skips, every image with dimensions and a non-null alt |
+| overflow + structure | no horizontal overflow at 320/360/390/430/1024/1440 and at the first pixel of every breakpoint (480/768/992/1312, read from the `--breakpoint-*` tokens), exactly one `h1` and it is the first heading, zero heading skips, every image with dimensions and a non-null alt |
 | keyboard | real Tab presses: every enabled control reachable, every focus visible, no ARIA impostors |
 | reveal contract | every scroll-reveal group: visible with scripting off, visible under reduced motion, revealed by the head failsafe when the module throws, and arriving when scrolled to |
 | axe-core | wcag2a/aa, 21a/aa, 22aa and best-practice, at 390 and 1440, zero violations |
 | Turnstile fit | on the configured build, the live widget renders and its frame stays inside its column at every width — measured in pixels, because the frame is in a closed shadow root the DOM cannot see into. **Needs the network** |
-| build contracts | rules the compiler cannot enforce, asserted against the built HTML and source: a form with no configured endpoint ships disabled, `as` is reserved for Section, a production build emits no styleguide route, every build ships a noindexed `404.html`, `llms.txt` is well-formed and links only built, indexable pages on the canonical origin, the sitemap lists every built indexable page and nothing else, every redirect is sound (target built, no duplicate, chain, loop or shadowed page), every behaviour script is imported by the block that needs it, every section type in `src/schema/sections.ts` is drawn on `/sections`, `PAGES` covers every static page, every dynamic route family and every page added as content, and the reveal module runs before DOMContentLoaded on every page that reveals |
+| build contracts | rules the compiler cannot enforce, asserted against the built HTML and source: a form with no configured endpoint ships disabled, `as` is reserved for Section, a production build emits no styleguide route, every build ships a noindexed `404.html`, `llms.txt` is well-formed and links only built, indexable pages on the canonical origin, the sitemap lists every built indexable page and nothing else, every redirect is sound (target built, no duplicate, chain, loop or shadowed page), every behaviour script is imported by the block that needs it, every section type, base and project, is drawn on `/sections`; a project section component imports only atoms, blocks, `astro:assets` and types, and carries no `style`, `<style>`, `<script>` or `set:html`; every section field of free text has a maximum length; no component but `ClientLogo` (declared, with its reason) has an inline `style`; no CSS sets the `text-wrap` shorthand; `PAGES` covers every static page, every dynamic route family and every page added as content, and the reveal module runs before DOMContentLoaded on every page that reveals |
 
 Two more run in CI on every pull request, beside `npm run verify`, because they
 compare the PR with its base rather than with itself:
 
 | check | what it asserts |
 | --- | --- |
-| `edit-scope.mjs <base>` | a content PR touches only content: `.md`/`.yaml` under `src/content/` and pictures in the named folders under `src/assets/` — never an `.mdx`, a component or a script. Skipped by the `dev-change` label |
+| `edit-scope.mjs <base>` | an edit stays in one of two lanes. **Content**: `.md`/`.yaml` under `src/content/` and pictures in the named folders under `src/assets/`, never an `.mdx`, a component or a script. **Section**: content plus Section mode's paths (`src/components/sections/*.astro`, `src/schema/project-sections.ts`), which passes and says it needs the design owner (`CODEOWNERS`). Anything else fails. Skipped by the `dev-change` label |
 | `urls.mjs <base>` | no URL the base branch published has disappeared without a redirect, comparing the two builds' sitemaps. Not skippable |
 
 Two tools are run by hand rather than by CI. Neither one passes or fails the site:
@@ -265,10 +265,13 @@ so the harness sweeps all of them. There is no hero type: a page's hero is its
 entry's own fields. A `prose` section draws the entry's Markdown body, checked
 against a closed list of tags in `src/lib/site.ts` (`PROSE_TAGS`). The example
 pages, `/faq` and `/sections`, describe the template; a client project replaces
-them. A page that needs a new kind of section gets a type in
-`src/schema/sections.ts` (`projectSections`), a branch in `SectionStack.astro`
-and a line in the page's allowlist — `astro check` fails until the branch
-exists.
+them. A page that needs a new kind of section gets a **project type**
+(ARCHITECTURE §13, Section mode in `AGENTS.md`, the new-section skill): a
+schema in `src/schema/project-sections.ts`, a component in
+`src/components/sections/`, a branch in `ProjectSection.astro` and a band on
+`/sections`. `astro check` fails until the branch exists, and every new page
+may use the type at once. The template ships one, `steps`, as the worked
+example: keep it, or remove its four parts together.
 
 Add every new page FILE to `PAGES` in `scripts/verify/lib/cdp.mjs`. **A page
 that is not in that list is a page nothing verifies** — and the build contracts
@@ -373,7 +376,10 @@ WORKLOG:**
   enforced. On a **private repo on GitHub Free they are not**: the rules can
   exist on paper and enforce nothing. That needs Pro, Team or Enterprise, or
   a public repo.
-- Who the code owner is.
+- Who the code owner is. Replace `@PROJECT_design_owner` in
+  `.github/CODEOWNERS` with the design owner's login or team, and turn on
+  "Require review from Code Owners" in branch protection. Until both are done,
+  a Section-mode PR needs nobody's approval of how it looks.
 
 A PR cannot be approved by its own author. The client's own Claude pushes as
 the client, so a code owner on our side can approve. Where we push, we
@@ -425,6 +431,8 @@ src/components/
                          ItemCard, Split, FeatureGrid, CardGrid, Stats, Quote,
                          PostList
   mdx/                   Figure, Clip, Lede — content vocabulary, MDX only
+  sections/              this site's own section types (Section mode):
+                         ProjectSection (their switch), Steps (the example)
   shells/                BaseLayout, Nav, Footer
 src/scripts/             one vanilla module per behaviour, loaded once per page
 src/lib/                 urls, media, routes (the one page list the sitemap
@@ -432,7 +440,9 @@ src/lib/                 urls, media, routes (the one page list the sitemap
                          items.ts, site.ts (pages, menus, the noindex rule),
                          posts.ts
 src/content.config.ts    collections. CMS-shaped from the first commit.
-src/schema/sections.ts   the section types a page is built from: base + project
+src/schema/fields.ts     the shared field kit: CAPS, short(), long(), picture, action
+src/schema/sections.ts   the base section types a page is built from
+src/schema/project-sections.ts  this site's own section types (Section mode)
 src/content/
   pages/                 every page's words: built-in routes and new pages
   site/site.md           shared labels and the menus

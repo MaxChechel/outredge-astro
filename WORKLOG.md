@@ -1829,3 +1829,185 @@ looked at in `npm run shots` output at 390 and 1280.
 Noted for later, outside this repo: outredge.com's `brand.md` should be
 generated from the `outredge-brand` repo rather than kept by hand, or
 there will be two sources.
+
+## 2026-12-10 — Template: Section mode built (Phase 6 gate)
+
+PR #9 (Phase 5) and PR #10 (spec §13) merged. Section mode is built on
+`phase-6-section-mode`, uncommitted at the time of writing. Gate is held
+for the human.
+
+### What was built
+
+- **Field kit**, `src/schema/fields.ts`: `CAPS` (19 roles), `short(cap)`,
+  `long()` (ceiling `LONG` = 1500), `ALT` = 300, and `link`, `action`,
+  `band`, `header`, `picture`. Every base section type and every
+  free-text field in `content.config.ts` (pages, items, posts, menus,
+  labels) now has a maximum.
+- **Project types**, moved out of `sections.ts` into
+  `src/schema/project-sections.ts`. `SectionStack` hands them to
+  `src/components/sections/ProjectSection.astro`, an exhaustive switch.
+  The adapter (`toProjectView` in `src/lib/site.ts`) maps them by shape:
+  picture, actions, link, record.
+- **`steps`**, the worked example. It was built by following the
+  new-section skill literally. It has a band on `/sections` at its
+  limits: six steps, short fields within a few characters of their caps.
+- **New pages may use every type.** `NEW_PAGE_SECTIONS` spreads
+  `PROJECT_SECTION_TYPES`, so Section mode never has to touch
+  `content.config.ts`. Built-in pages keep their designed lists.
+- **Four §13 contracts, folded into `build contracts` (still 13 checks):**
+  - the section import allowlist;
+  - section markup is classes only;
+  - section fields are capped. It walks the zod schemas in a child process
+    (`lib/section-fields.mjs`) and also fails `any`, `unknown` and custom
+    types other than the image;
+  - no inline `style` in components except `ClientLogo`, declared, and
+    the declaration fails if it goes stale.
+
+  `every section type drawn` now reads its types from the same schema walk
+  rather than a regex over `sections.ts`, which had silently missed
+  project types (10 counted, 11 exist).
+- **`scope`**, three lanes: content; content plus section paths, which
+  passes with a "needs the design owner" note and a CI annotation;
+  anything else fails.
+- **Also:**
+  - `.github/CODEOWNERS`, with an `@PROJECT_design_owner` placeholder
+    that can never be a real login;
+  - `AGENTS.md`, with three modes and a Section mode section. The
+    Editing-mode limits line and the missing-section rule are rewritten;
+  - the new-section skill. The new-page and update-copy skills,
+    `EDITING.md` and the README are updated.
+- **`Clip`** maps its `aspect` prop to literal classes. Its two unused
+  aspect classes are declared beside Clip's existing entry in
+  `UNUSED_BY_DESIGN`.
+
+### Bugs found by measuring the caps, with root causes
+
+- **The desktop nav wrapped instead of overflowing.**
+  - Every type style set `text-wrap: pretty` or `balance`. That is a
+    **shorthand** for `text-wrap-mode` and `text-wrap-style`, so it reset
+    the mode to `wrap` on every `.text-sm` link. A `whitespace-nowrap` row
+    was overridden by its own children.
+  - A menu too long for the bar grew a second and third line: 51.7 and
+    77.5 px tall items, with zero overflow. No check could see it.
+  - Fix: `text-wrap-style` in all four type rules, and `nowrap` on the
+    bar.
+  - New contract `no text-wrap shorthand`, read from the built CSS,
+    because Tailwind's `text-balance` emits the shorthand too. `Quote`'s
+    redundant `text-balance` was removed. TRAPS C38.
+- **The sweep never visited the width where the bar appears.** Desktop
+  nav starts at lg = 992 px, and the sweep's nearest width was 1024.
+  `WIDTHS` now adds the first pixel of every declared breakpoint, read
+  from the `--breakpoint-*` tokens: 480, 768, 992 and 1312. The sweep
+  goes from 7 to 10 widths. Spec §9 is updated (see question 49).
+- **The Tailwind scanner read `.claude/skills/`.** The new-section skill's
+  example class `text-[13px]` shipped a rule. `@source not
+  "../../.claude"` was added beside the existing exclusions.
+- **A one-type project union broke exhaustiveness.** With one member,
+  TypeScript narrows `section.type` to `never` in `default` but not
+  `section`. `unhandled()` now takes the type.
+
+### Measured
+
+- **At-cap fixture:** every capped field of every type filled to its cap.
+  The full verify passed on it after the nowrap fix, all 10 widths,
+  except `unused rules` (Clip's classes, since declared). Fixture
+  reverted.
+- **Desktop bar**, with the 16-character contact button:
+
+  | entries × chars | doc overflow at 992 | doc overflow at 1024 | note |
+  |---|---|---|---|
+  | 4 × 14 | 0 | 0 | fits |
+  | 4 × 15 | 0 | 0 | the nav spills its box by 13 px at 992 only |
+  | 4 × 16 | 12 | 0 | the nav also spills by 18 at 1024 |
+  | 5 × 14 | 121 | 94 | |
+  | 6 × 14 | 277 | 250 | |
+
+  The bar's budget is about four short entries, and Editing mode now
+  says so. A per-label cap cannot express a row budget; the sweep is the
+  guard, on the real menu.
+- **Verify:** 13 checks and 1,795 assertions, against 1,645 on main. The
+  run took 2:46.
+- **Lighthouse** (mobile, pre-CDN): `/` scored 100/100/100/100;
+  `/styleguide` scored 100/100/100, with SEO not audited because the
+  page is noindexed.
+- **distdiff against main:** every difference is intended:
+  - the four type rules use `text-wrap-style`;
+  - `.aspect-1/1` and `.aspect-16/9` are added, and `.text-balance` is
+    removed;
+  - `whitespace-nowrap` is on the bar;
+  - `/sections` has the `steps` band, the corrected width claim ("Seven
+    widths" was no longer true) and the new CTA body.
+
+  There is no JavaScript change.
+
+### Red paths run (each injected, failed with a legible message and exit 1, reverted)
+
+- **Imports** (7 faults): imports `Section`; imports a package; a
+  side-effect import; a dynamic `import()`; a value import from
+  `src/lib/`; a sibling import outside the switch; a folder inside
+  `sections/`.
+- **Markup** (3 faults): a `style` attribute (also caught by the
+  inline-style contract); a `<script>`; `set:html`.
+- **Inline style** (2 faults): a `style` attribute in a block; a stale
+  `ClientLogo` declaration.
+- **Caps** (2 faults): an uncapped string, including one inside an
+  array of objects; a `z.any()` field.
+- **Gallery:** the `steps` band removed. The contract named
+  `project-sections.ts`.
+- **Switch:** a second project type with no branch. `astro check` failed
+  at the `never` line.
+- **`text-wrap` shorthand:** `text-balance` restored on `Quote`. The
+  contract failed on the built CSS.
+- **Sweep at 992:** a 4×15 menu failed at 992 only, on 9 pages. The old
+  seven widths pass it.
+- **`scope`**, in a scratch clone: the content lane and the section
+  lane pass. Four cases fail: section plus `global.css`, a nested folder,
+  section plus `content.config.ts`, and a `.ts` file in `sections/`.
+
+### Deviations
+
+- **Spec edits in this phase's PR, not a separate spec PR:**
+  - §9's widths;
+  - the "labels in a row do not wrap" rule;
+  - §13's caps line, which now names `CAPS`.
+- **A fifth contract (`text-wrap` shorthand)** beyond the four §13
+  named, and a foundation fix (`text-wrap-style`) that the cap
+  measurement forced.
+- **`content.config.ts`, `global.css` and `Quote.astro` changed.** These
+  are foundation files, changed so that Section mode never needs them.
+
+### Not done
+
+- The README already said "noindex `/sections` at handover" (from #9).
+- The bot identity (GitHub App) and branch protection's code-owner
+  review are human steps.
+
+### Open questions
+
+49. Spec §9 now sweeps the first pixel of every breakpoint, and adds a
+    "labels in a row do not wrap" rule. Both are stricter, and both are in
+    this phase's PR. Accept them here, or split them into a spec PR
+    first?
+50. A built-in page (home, posts) cannot take a project type without a
+    developer, because its section list is part of its design. Keep that,
+    or let Section mode add a type to a built-in page's list?
+51. Keep `steps` in the template as the worked example, drawn on
+    `/sections`? Or ship the template with no project types, and keep
+    `steps` only as text in the skill?
+52. `text-wrap-style` is newer than the shorthand. Browsers that support
+    only the shorthand (older Chromium, before 130) lose
+    balance/pretty and wrap headings greedily. Accept, as progressive
+    enhancement?
+53. Commit, push `phase-6-section-mode`, and open a PR labelled
+    `dev-change`, then merge when green?
+
+## 2026-12-10 — Template: Phase 6 gate rulings (questions 49–53)
+
+Yes to all:
+
+- **49:** the §9 spec changes ship in this PR.
+- **50:** built-in pages keep their designed section lists. Adding a
+  project type to one is a developer change.
+- **51:** `steps` stays in the template as the worked example.
+- **52:** `text-wrap-style` is accepted as progressive enhancement.
+- **53:** push, open the PR with `dev-change`, and merge when green.

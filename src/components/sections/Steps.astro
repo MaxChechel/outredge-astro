@@ -1,0 +1,36 @@
+---
+/**
+ * STEPS: a numbered sequence (the `steps` type in src/schema/project-sections.ts).
+ *
+ * Built from the kit only (§13): SectionHeader and Actions, and the rule-topped
+ * grid FeatureGrid draws, numbered. The list is an <ol>, so the order is the
+ * document's; the visible numeral repeats it for the eye and is hidden from
+ * assistive technology, which already announces the position.
+ */
+import Actions from '../blocks/Actions.astro';
+import SectionHeader from '../blocks/SectionHeader.astro';
+import type { ProjectSectionView } from '../../lib/site';
+
+interface Props {
+  section: Extract<ProjectSectionView, { type: 'steps' }>;
+}
+
+const { section } = Astro.props as Props;
+const pad = (n: number) => String(n).padStart(2, '0');
+---
+
+<SectionHeader eyebrow={section.eyebrow} heading={section.heading} lede={section.lede} split />
+<ol class="list-bare gap-x-md gap-y-lg grid sm:grid-cols-2 lg:grid-cols-3">
+  {
+    section.steps.map((step, i) => (
+      <li class="border-line gap-xs pt-sm flex flex-col border-t">
+        <span class="text-eyebrow text-tertiary" aria-hidden="true">
+          {pad(i + 1)}
+        </span>
+        <h3 class="text-h6 text-primary">{step.title}</h3>
+        <p class="text-sm text-secondary">{step.body}</p>
+      </li>
+    ))
+  }
+</ol>
+{section.actions && <Actions actions={section.actions} />}

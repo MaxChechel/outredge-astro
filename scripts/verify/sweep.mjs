@@ -1,6 +1,6 @@
 // §9 rendered checks: horizontal overflow, content that spills its own box,
 // navigation surfaces that lead somewhere, exactly one h1, zero heading skips,
-// and every image carrying dimensions and a non-null alt — at all seven widths,
+// and every image carrying dimensions and a non-null alt — at every §9 width,
 // on every page.
 //
 // Run through `npm run verify`, or on its own against a running preview:

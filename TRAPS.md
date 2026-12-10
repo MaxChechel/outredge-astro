@@ -139,3 +139,4 @@ Not a template default (§12.4). If a client asks for it:
 | C35 | `build.format: 'file'` is a host decision | `astro.config.mjs` |
 | C36 | querying an empty collection warns on every build | `src/pages/[redirects].ts` (`{}` is the one spelling of empty) |
 | C37 | a PR opened before its label exists runs the unlabelled path | `.github/workflows/verify.yml`, `scope` job; README step 9 |
+| C38 | `text-wrap` is a shorthand: setting its style resets its mode, so a `nowrap` row wraps | `global.css` §5; `scripts/verify/contracts.mjs`, `text-wrap` shorthand contract |

@@ -674,8 +674,15 @@ missing required slot **fails the build**.
 
 ## 9. Verification standard (every phase, non-negotiable)
 
-- DevTools-Protocol rendered checks at **320/360/390/430/768/1024/1440**:
-  `scrollWidth === clientWidth` everywhere.
+- DevTools-Protocol rendered checks at **320/360/390/430/1024/1440, plus the
+  first pixel of every declared breakpoint** (today 480/768/992/1312), read from
+  the `--breakpoint-*` tokens: `scrollWidth === clientWidth` everywhere. A
+  min-width layout is tightest the moment it switches on; a sweep that skips
+  that pixel hands it slack no real screen gives it.
+- **Labels in a row do not wrap.** A type style sets `text-wrap-style`, never
+  the `text-wrap` shorthand, which resets the wrap mode and silently re-enables
+  wrapping inside a `nowrap` row. A bar too full to fit then overflows, which
+  the sweep sees, instead of growing a second line, which nothing does.
 - Exactly one `h1`, **and it is the first heading in document order**; zero
   heading skips — automated.
 - **The swept page list covers the build.** Every static page the build emits is
@@ -1071,7 +1078,8 @@ schemas and the harness are the foundation, and they stay a developer's.
     pass.
 
   Every section type, base and project, caps every **short field that sits
-  in a fixed layout** (`LENGTH_CAPS`): headings, card and feature titles,
+  in a fixed layout** (`CAPS` in `src/schema/fields.ts`, and `LENGTH_CAPS`
+  for the few fields one layout draws tighter): headings, card and feature titles,
   button and link labels, eyebrows, captions, quote attributions. A layout is
   never handed a heading it was not drawn for. **Long text is not capped
   tightly.** Answers, bodies, ledes and the Markdown body have no cap or a

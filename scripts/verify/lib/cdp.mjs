@@ -226,5 +226,24 @@ export function postPages(dir = resolve('src/content/posts')) {
  */
 export const PAGES = ['/', '/contact', '/styleguide', '/404', '/posts', ...contentPages(), ...postPages()];
 
-/** §9's widths. Not negotiable, and not a sample. */
-export const WIDTHS = [320, 360, 390, 430, 768, 1024, 1440];
+/**
+ * The first pixel of every declared breakpoint, read from the tokens in
+ * src/styles/global.css. A min-width layout is at its tightest the moment it
+ * switches on: the desktop nav at lg is drawn into 992 px, and a 1024 sweep
+ * hands it 32 px of slack it will not have on a real screen. Read, not copied,
+ * so adding or moving a breakpoint moves the sweep with it.
+ */
+function breakpointWidths() {
+  const css = readFileSync(resolve('src/styles/global.css'), 'utf8');
+  const found = [...css.matchAll(/--breakpoint-([a-z0-9]+):\s*([\d.]+)rem;/g)].map(([, , rem]) => Math.round(Number(rem) * 16));
+  if (found.length === 0) {
+    throw new Error('verify: no --breakpoint-* tokens found in src/styles/global.css; the sweep cannot know where layouts switch.');
+  }
+  return found;
+}
+
+/**
+ * §9's widths: the device widths, plus the first pixel of every breakpoint.
+ * Not negotiable, and not a sample.
+ */
+export const WIDTHS = [...new Set([320, 360, 390, 430, 1024, 1440, ...breakpointWidths()])].sort((a, b) => a - b);

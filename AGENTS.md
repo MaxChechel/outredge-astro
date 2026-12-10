@@ -1,22 +1,27 @@
 # Agent operating contract
 
 For any agent working in this repo or in a project copied from it. Build mode
-points at the rules and does not restate them. Editing mode HOLDS its rules,
-here, because an agent in Editing mode is told not to read the spec.
+points at the rules and does not restate them. Editing mode and Section mode
+HOLD their rules, here, because an agent in either is told not to read the
+spec.
 
 ## Which mode you are in
 
 **Default mode: Build.**
 
-There are two modes, and the line above says which one applies when nobody
+There are three modes, and the line above says which one applies when nobody
 says otherwise.
 
 - **Build mode** is for the developers who build and change the system:
   components, styles, scripts, the harness, the spec. Everything from "The spec
   is law" to "Scope" below.
 - **Editing mode** is for whoever edits a finished site's content — the
-  client's team, or their own Claude. It is the last section of this file, and
-  an agent in it follows that section and nothing else here.
+  client's team, or their own Claude. An agent in it follows the Editing mode
+  section and nothing else here.
+- **Section mode** is Editing mode's one extension: adding a new kind of
+  section, built only from the parts the site already has, when a request
+  needs one. An agent enters it from Editing mode, and follows the Section
+  mode section (the last in this file) and Editing mode.
 
 This template defaults to Build mode, because whoever is working in it is
 building. A project handed to a client switches its default to Editing mode
@@ -100,7 +105,7 @@ reviews the preview and merges.
 - `src/content/pages/*.md` — the words on every page. The built-in pages each
   have a `route` (`home`, `contact`, `404`, `posts`); a page you add has a `slug` instead.
   A page is a hero (its own fields) and a list of `sections`, each one of the
-  types in `src/schema/sections.ts`. Text written in Markdown below a page's
+  types in `src/schema/sections.ts` or `src/schema/project-sections.ts`. Text written in Markdown below a page's
   front matter is its body, and it shows where the page's `prose` section
   stands; `src/content/pages/sections.md` draws every section type once.
 - `src/content/site/site.md` — the words every page shares and the menus
@@ -116,22 +121,23 @@ reviews the preview and merges.
   `src/assets/pages/` and `src/assets/posts/`, referenced from content.
 
 Every field is checked by the schema in `src/content.config.ts` (and the section
-types in `src/schema/sections.ts`). Read the comment above a field before you
+types in `src/schema/sections.ts` and `src/schema/project-sections.ts`). Read the comment above a field before you
 write it: it says what the field is for, where it appears and what it must be.
 
 Everything else is a developer change: components, styles, scripts, pages under
 `src/pages/`, `src/data/`, `src/lib/`, `src/schema/`, config, `package.json`,
 `.github/`, the verify harness, and any `.mdx` file. If a request needs one of
 those, do not attempt it: say plainly that it needs a developer and what would
-have to change. CI enforces this (`scripts/verify/edit-scope.mjs`), so a PR that
-drifts fails anyway.
+have to change. The one exception is a new section type, which is Section mode
+(the last section of this file). CI enforces this (`scripts/verify/edit-scope.mjs`),
+so a PR that drifts fails anyway.
 
 ## Skills
 
 There is a skill for each kind of edit, in `.claude/skills/`: **update-copy**,
 **faq-edit**, **new-item**, **new-post**, **swap-image**, **new-page** and
 **rename-or-remove**. Use the one that fits the request; each ends with the
-steps below.
+steps below. **new-section** is Section mode's.
 
 ## How to make a change
 
@@ -191,15 +197,25 @@ steps below.
 - **You may add pages and edit the menus.** A new page is an entry in
   `src/content/pages/` built from the existing section types (the new-page
   skill). It is not in a menu until you add it to `site.md`.
-- **A missing section type is a developer change.** Compose pages from the types
-  in `src/schema/sections.ts` only. If a request needs a new kind of block, a
-  form or a different layout, say so and describe it; do not approximate it
-  with the wrong section.
-- **A few fields have hard length limits**: those in `LENGTH_CAPS`
-  (`src/schema/sections.ts`) and every `description` (50–160 characters). The
-  build names the field when one is exceeded. Everything else has no limit, but
-  a layout is drawn for the copy it has: keep new text near the length of what
-  it replaces.
+- **A missing section type is Section mode's work.** Compose pages from the
+  types in `src/schema/sections.ts` and `src/schema/project-sections.ts`, and
+  never approximate a missing one with the wrong section. If a request needs a
+  new kind of section, Section mode (below) can add it, built from the parts
+  the site already has. If it needs a form, a script, a new colour or size, a
+  different page layout or an animation, that is a developer change: say so
+  and describe it.
+- **Every text field has a length limit.** Short fields set in a fixed layout
+  (headings, titles, labels, eyebrows, captions, menu links) have tight ones,
+  listed in `CAPS` (`src/schema/fields.ts`) and `LENGTH_CAPS`
+  (`src/schema/sections.ts`). Long text (answers, bodies, ledes) has a
+  generous one. Every `description` is 50–160 characters. The build names the
+  field and its limit when one is exceeded: shorten the words. Under the
+  limit, a layout is still drawn for the copy it has, so keep new text near
+  the length of what it replaces.
+- **The top menu has room for about four short entries.** Its links sit on
+  one line. A menu too wide for the screen fails `npm run verify` (the
+  overflow check, which names the `nav`): shorten the labels or move links
+  into a group's panel or the footer.
 - **Every picture needs alt text** that describes what is actually in that
   picture. Re-read it whenever the picture changes.
 - **Do not invent claims.** Figures, prices, dates, client names, certifications
@@ -221,3 +237,74 @@ Skip `WORKLOG.md`, `TRAPS.md`, `ARCHITECTURE.md` and `AUDIT.md` for content
 edits. They are the build history and the system's rules for developers; they
 are long, and they do not change how content is written. The schema files and
 the existing entries are all you need.
+
+# Section mode
+
+For adding **one new kind of section** to a finished site, when a request needs
+one that no existing type can draw: a numbered process, a timeline, a price
+table. You extend the site's vocabulary; you never change its foundation. Follow
+this section and Editing mode; nothing in Build mode applies.
+
+## Before you start
+
+- **Check the existing types first.** `src/content/pages/sections.md` (the page
+  `/sections`) draws every type once. If one of them can do the job, even with
+  different words, use it: that is Editing mode.
+- **One section type per pull request.**
+
+## What you may change
+
+- `src/components/sections/<Name>.astro`: the type's component, one flat file
+  per type.
+- `src/schema/project-sections.ts`: the type's schema, added to
+  `projectSections`.
+- `src/components/sections/ProjectSection.astro`: one `case` for the type.
+- `src/content/pages/sections.md`: the type's band on `/sections`, with
+  realistic copy at the lengths the layout is drawn for.
+- Content, as in Editing mode, so the same pull request can put the new section
+  on the page that asked for it. A new page (`slug`) may use a new type at once.
+  A built-in page (`route`) cannot: adding a section there needs a developer.
+
+Nothing else. CI's `scope` check fails anything outside these paths and
+content.
+
+## What a section is made of
+
+Only what the site already has:
+
+- **Imports**: components in `src/components/atoms/` and
+  `src/components/blocks/`, `astro:assets`, and `import type` from `src/lib/`
+  and `src/schema/`. Never `Section`, because the page already wraps every
+  section in one, and never a script or a package.
+- **Markup and the classes the blocks already use.** No `style` attribute, no
+  `<style>`, `<script>`, `set:html` or `is:inline`. A class with a value in
+  square brackets fails. A choice that varies per use is a small list of
+  options in the schema, each mapped to existing classes.
+- **A length limit on every text field**: `short(CAPS.<role>)` for anything
+  set in a fixed layout, `long()` for running text (`src/schema/fields.ts`).
+  Every picture uses `picture(image)`, which requires alt text.
+- **A comment on the type and on every field** saying what it is, where it
+  shows and what it must be. Editing mode reads those comments and nothing
+  else.
+
+`npm run verify` checks every one of these and names the file and the rule
+that failed.
+
+## Stop when the parts are not there
+
+If the section needs something the site does not have — a new component that is
+not a section, a new colour, size or spacing, an animation, a script, a form, a
+carousel, a different width — **stop**. Do not approximate it. Say what is
+missing and that it needs a developer.
+
+## How to make a change
+
+Use the **new-section** skill. Then follow Editing mode's **How to make a
+change**, with three differences:
+
+- Open the pull request as a **draft**, titled `New section: <type>`.
+- Attach screenshots of `/sections` and of any page that uses the new section
+  (`npm run shots -- /sections <path>`).
+- Say in the description that it waits for the **design owner**, who approves
+  how it looks on the preview. `CODEOWNERS` requires their review before it can
+  merge; the checks cover the code, and a person covers the look.
