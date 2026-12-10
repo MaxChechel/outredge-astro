@@ -1649,3 +1649,16 @@ Proposed, not applied. The diff is held for the gate (question 40).
 42. `space` per section: confirm it stays unbuilt.
 43. Push `phase-4-backlog`, open a PR with `dev-change`, and merge when
     green?
+
+## 2026-12-10 — Template: Phase 4 gate rulings
+
+The human answered "yes to all, push and merge when green".
+
+- **40 — spec diff applied** as drafted: §4.2, §9, §11, §13 and Open
+  ruling 2.
+- **41 — (a), Keystatic stays out.** That was the recommended option.
+  The spec records why (Open ruling 2), and nothing about it is
+  committed.
+- **42 — `space` per section stays unbuilt.**
+- **43 — push `phase-4-backlog`, open a PR with `dev-change`, and
+  merge it when green.**
