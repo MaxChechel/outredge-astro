@@ -14,6 +14,7 @@ import { join } from 'node:path';
 import { result, line, passed } from './lib/report.mjs';
 import { ensureBuild, servedFiles } from './lib/builds.mjs';
 import { isMain } from './lib/main.mjs';
+import { PAGES } from './lib/cdp.mjs';
 
 const DIST = process.env.DIST ?? 'dist';
 
@@ -681,8 +682,256 @@ function slotPropReserved() {
   return { checks, failures, notes };
 }
 
+/**
+ * A10 — EVERY BUILD THAT SHIPS HAS A 404 PAGE, AND IT IS NOT INDEXED.
+ *
+ * Without `404.html`, Cloudflare Pages treats the site as a single-page app and
+ * answers any unknown path with the home page and a 200: unlimited duplicate
+ * home pages, and crawlers parsing it as whatever file they asked for. The
+ * template shipped without one; the first site built from it found out from
+ * PageSpeed. Nothing renders wrong when the page is missing — there is simply a
+ * file the host looks for and does not find — so it is asserted here.
+ *
+ * Three things per build: the file exists, it says noindex, and the sitemap
+ * does not list it. The 404 STATUS is a fact about the host and is checkable
+ * only after a deploy; that is a launch checklist item, not this contract.
+ */
+function notFoundPageShips() {
+  const notes = [];
+  let checks = 0;
+  let failures = 0;
+
+  for (const build of shippedBuilds()) {
+    if (!build.ok) {
+      checks++;
+      failures++;
+      notes.push(`${build.name}: build failed — ${build.log}`);
+      continue;
+    }
+    const page = join(build.dir, '404.html');
+    checks++;
+    if (!existsSync(page)) {
+      failures++;
+      notes.push(
+        `${build.name}: no 404.html — Cloudflare Pages will answer every unknown URL with the home page and a 200. ` +
+          'Restore src/pages/404.astro.',
+      );
+      continue;
+    }
+    checks++;
+    const html = readFileSync(page, 'utf8');
+    const robots = tags(html, 'meta').find((t) => attr(t, 'name') === 'robots');
+    if (!robots || !/noindex/.test(attr(robots, 'content') ?? '')) {
+      failures++;
+      notes.push(`${build.name}: 404.html does not carry <meta name="robots" content="noindex"> — an error page must never be indexed.`);
+    }
+    checks++;
+    const sitemap = existsSync(join(build.dir, 'sitemap.xml')) ? readFileSync(join(build.dir, 'sitemap.xml'), 'utf8') : '';
+    if (/<loc>[^<]*\/404<\/loc>/.test(sitemap)) {
+      failures++;
+      notes.push(`${build.name}: sitemap.xml lists /404.`);
+    }
+  }
+
+  if (!failures) notes.push(`${checks / 3} build(s): 404.html present, noindexed, absent from the sitemap`);
+  return { checks, failures, notes };
+}
+
+/**
+ * B14 — THE SWEPT PAGE LIST COVERS WHAT THE BUILD EMITS.
+ *
+ * Every rendered check — sweep, keyboard, reveal, axe — walks `PAGES` in
+ * lib/cdp.mjs, a hand-kept list. A page missing from it is a page whose
+ * overflow, focus rings and accessibility nobody has looked at, and the list
+ * asked to be extended with a "PROJECT: extend" note and nothing else. On the
+ * first project built from this template, adding three product pages to it
+ * failed the sweep twice at once on overflow that had shipped unseen.
+ *
+ * Read from dist/ (the styleguide build, which emits every route): each page is
+ * matched to the src/pages route that drew it. A STATIC route must be in PAGES
+ * itself. A DYNAMIC route (`[slug]`, `[...rest]`) is a family: at least one of
+ * its pages must be in PAGES, because the family shares a template and one
+ * member exercises it — which members, so that every shape is covered, is the
+ * list's own comment to make. Host and data files (robots, sitemap) are not
+ * pages and are skipped.
+ */
+function sweptPagesCoverTheBuild() {
+  const notes = [];
+  let checks = 0;
+  let failures = 0;
+
+  const routeFiles = [];
+  const walkPages = (dir) => {
+    for (const entry of readdirSync(dir)) {
+      const full = join(dir, entry);
+      if (statSync(full).isDirectory()) walkPages(full);
+      else if (/\.(astro|md|mdx)$/.test(entry)) routeFiles.push(full.slice('src/pages/'.length));
+    }
+  };
+  walkPages('src/pages');
+
+  /* A route file → the URL path pattern it draws. `_styleguide.astro` is
+     routed as /styleguide by the gate in astro.config.mjs, not by Astro's
+     filename rule; every other `_` file is unrouted (TEMPLATE-NOTES C34). */
+  const routes = routeFiles
+    .map((file) => {
+      const name = file.replace(/\.(astro|md|mdx)$/, '').replace(/(^|\/)index$/, '$1');
+      if (name === '_styleguide') return { file, path: '/styleguide', dynamic: false };
+      if (name.split('/').some((seg) => seg.startsWith('_'))) return null;
+      const path = '/' + name;
+      const dynamic = /\[/.test(name);
+      const re = new RegExp(
+        '^' +
+          path
+            .split('/')
+            .map((seg) => (/^\[\.\.\./.test(seg) ? '.+' : /^\[/.test(seg) ? '[^/]+' : seg.replace(/[.*+?^${}()|\\]/g, '\\$&')))
+            .join('/') +
+          '$',
+      );
+      return { file, path, dynamic, re };
+    })
+    .filter(Boolean);
+
+  const emitted = servedFiles(DIST)
+    .filter((f) => f.endsWith('.html'))
+    .map(pagePath)
+    .map((p) => (p.length > 1 ? p.replace(/\/$/, '') : p));
+
+  checks++;
+  if (!emitted.length) {
+    failures++;
+    notes.push(`dist/ emits no pages — run \`npm run build:styleguide\` first.`);
+    return { checks, failures, notes };
+  }
+
+  const swept = new Set(PAGES);
+  const families = new Map();
+  for (const page of emitted) {
+    checks++;
+    const route = routes.find((r) => !r.dynamic && r.path === page) ?? routes.find((r) => r.dynamic && r.re.test(page));
+    if (!route) {
+      failures++;
+      notes.push(`dist/ emits ${page}, and no file in src/pages accounts for it — the route table here is out of date.`);
+      continue;
+    }
+    if (route.dynamic) {
+      if (!families.has(route.file)) families.set(route.file, []);
+      families.get(route.file).push(page);
+      continue;
+    }
+    if (!swept.has(page)) {
+      failures++;
+      notes.push(
+        `${page} is built (src/pages/${route.file}) and nothing sweeps it — add it to PAGES in scripts/verify/lib/cdp.mjs.`,
+      );
+    }
+  }
+  for (const [file, members] of families) {
+    if (!members.some((m) => swept.has(m))) {
+      failures++;
+      notes.push(
+        `src/pages/${file} builds ${members.length} page(s) (${members.slice(0, 3).join(', ')}${members.length > 3 ? ' …' : ''}) ` +
+          'and PAGES names none of them — add at least one of each shape the family renders.',
+      );
+    }
+  }
+  for (const page of PAGES) {
+    checks++;
+    if (!emitted.includes(page)) {
+      failures++;
+      notes.push(`PAGES names ${page}, which dist/ does not emit — the rendered checks would measure an error page.`);
+    }
+  }
+
+  if (!failures) {
+    notes.push(
+      `${emitted.length} page(s) emitted, ${PAGES.length} swept; ${families.size} dynamic route famil${families.size === 1 ? 'y' : 'ies'}`,
+    );
+  }
+  return { checks, failures, notes };
+}
+
+/**
+ * §12.2 — THE REVEAL MODULE RUNS BEFORE DOMContentLoaded, ON EVERY PAGE THAT
+ * REVEALS ANYTHING.
+ *
+ * The failsafe in BaseLayout's <head> reveals every group at DOMContentLoaded
+ * unless the module has already marked <html> `data-reveal-ready`. That is
+ * correct ONLY while the module is a deferred script: a `type="module"` (or
+ * `defer`) script without `async`, which the browser always executes before
+ * DOMContentLoaded. Make it `async`, import it dynamically, or lazy-load it,
+ * and the failsafe fires first and switches every reveal off — content still
+ * visible, so nothing looks broken, and the animation is simply gone. That
+ * regression is silent, so it is asserted here, on the built HTML: every page
+ * with a `data-reveal-group` must carry the module (found by the code it
+ * contains, `--reveal-index`) in a script tag the browser runs before
+ * DOMContentLoaded — inline or by src.
+ */
+function revealRunsBeforeDomContentLoaded() {
+  const notes = [];
+  let checks = 0;
+  let failures = 0;
+  const SIGNATURE = '--reveal-index';
+
+  for (const build of shippedBuilds()) {
+    if (!build.ok) {
+      checks++;
+      failures++;
+      notes.push(`${build.name}: build failed — ${build.log}`);
+      continue;
+    }
+    const code = (src) => {
+      const file = join(build.dir, src.replace(/^\//, ''));
+      return src.startsWith('/') && existsSync(file) ? readFileSync(file, 'utf8') : '';
+    };
+    for (const file of servedFiles(build.dir).filter((f) => f.endsWith('.html'))) {
+      const html = readFileSync(join(build.dir, file), 'utf8');
+      /* The ATTRIBUTE on an element — the head failsafe's own selector string
+         contains the name on every page. */
+      if (!/<[a-z][^>]*\sdata-reveal-group[\s=>]/i.test(html)) continue;
+      checks++;
+      const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)].map((m) => ({
+        tag: m[1],
+        body: m[2],
+        src: attr(`<script${m[1]}>`, 'src'),
+      }));
+      const carriers = scripts.filter((s) => s.body.includes(SIGNATURE) || (s.src && code(s.src).includes(SIGNATURE)));
+      const deferred = (s) =>
+        !/\sasync(\s|=|$)/i.test(s.tag) && (/type="module"/i.test(s.tag) || (s.src && /\sdefer(\s|=|$)/i.test(s.tag)));
+      if (carriers.some(deferred)) continue;
+
+      failures++;
+      const page = pagePath(file);
+      if (carriers.length) {
+        notes.push(
+          `${build.name} ${page}: the reveal module is loaded \`async\` (or as a classic script) — it can run after ` +
+            'DOMContentLoaded, when the head failsafe has already revealed every group and the animation is gone.',
+        );
+      } else if (scripts.some((s) => /import\(/.test(s.body) || (s.src && /import\(/.test(code(s.src))))) {
+        notes.push(
+          `${build.name} ${page}: the reveal module is not in a script tag on the page — it looks dynamically ` +
+            'imported. It would run after DOMContentLoaded, when the head failsafe has already revealed everything.',
+        );
+      } else {
+        notes.push(`${build.name} ${page}: has a data-reveal-group and no reveal module — Section must render <RevealScript />.`);
+      }
+    }
+  }
+
+  if (!failures) notes.push(`${checks} page(s) with a reveal group, each running the module before DOMContentLoaded`);
+  if (!checks) {
+    checks = 1;
+    failures = 1;
+    notes.push('no built page has a data-reveal-group — nothing to assert. Keep a `reveal` Section in the starter.');
+  }
+  return { checks, failures, notes };
+}
+
 const CONTRACTS = [
   ['form ships disabled (§8)', formShipsDisabled],
+  ['reveal runs before DOMContentLoaded (§12.2)', revealRunsBeforeDomContentLoaded],
+  ['swept pages cover the build', sweptPagesCoverTheBuild],
+  ['404 page ships', notFoundPageShips],
   ['`as` reserved for Section (§4.2)', asPropReservedForSection],
   ['`slot` reserved by Astro', slotPropReserved],
   ['production omits styleguide (§2.4)', productionOmitsStyleguide],

@@ -57,6 +57,11 @@ const NO_TRANSITIONS = `(() => {
   const s = document.createElement('style');
   s.textContent = '*, *::before, *::after { transition: none !important; }';
   document.head.append(s);
+  /* And no scroll reveal: Tab scrolls a stop into view, its group reveals, and
+     a ring read mid-fade is composited at partial opacity. Dropping html.js
+     takes the page to its settled state — the same pixels a reader ends on.
+     The hidden states themselves are reveal.mjs's job. */
+  document.documentElement.classList.remove('js');
   return 1;
 })()`;
 
@@ -167,7 +172,7 @@ const IMPOSTORS = `(() => {
 export async function keyboard() {
   await assertServingDist(BASE);
 
-  const page = await connect(9402, 'outredge-verify-keyboard');
+  const page = await connect('keyboard');
   await page.send('Page.enable');
   await page.send('Runtime.enable');
   await page.send('Emulation.setDeviceMetricsOverride', {

@@ -50,21 +50,22 @@ const CARD_SIZES = '(min-width: 62rem) min(27rem, 33vw), (min-width: 30rem) 50vw
     </div>
   </Section>
 
-  <Section id="pattern" space="lg" class="bg-subtle">
-    <div class="gap-lg flex flex-col">
-      <SectionHeader
-        eyebrow="The card pattern"
-        heading="A card is a recipe, not a component"
-        lede="bg-surface + border-line + rounded-md + padding from the spacing scale. Project cards are instantiations of it; they never invent their own surface, border or radius treatment."
-        split
-      />
-      <div class="gap-md grid sm:grid-cols-2 lg:grid-cols-3">
-        {items.map((item) => <ItemCard item={item} sizes={CARD_SIZES} />)}
-      </div>
+  {/* Revealed (§12.2): the header and the grid are the section's DIRECT
+      children, so they arrive in order. Not the first section — it is above the
+      fold, with nothing to scroll to. */}
+  <Section id="pattern" space="lg" class="bg-subtle" innerClass="gap-lg flex flex-col" reveal>
+    <SectionHeader
+      eyebrow="The card pattern"
+      heading="A card is a recipe, not a component"
+      lede="bg-surface + border-line + rounded-md + padding from the spacing scale. Project cards are instantiations of it; they never invent their own surface, border or radius treatment."
+      split
+    />
+    <div class="gap-md grid sm:grid-cols-2 lg:grid-cols-3">
+      {items.map((item) => <ItemCard item={item} sizes={CARD_SIZES} />)}
     </div>
   </Section>
 
-  <Section id="contact" space="lg" spaceBottom="lg">
+  <Section id="contact" space="lg" spaceBottom="lg" reveal>
     <CtaBanner
       theme="dark"
       heading="Start here"

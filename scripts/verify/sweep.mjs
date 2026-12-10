@@ -101,6 +101,16 @@ const PROBE = `(() => {
   }
 
   const headings = [...document.querySelectorAll('h1,h2,h3,h4,h5,h6')];
+  /* The FIRST heading in document order must be the h1. The skip test below
+     starts from nothing, so headings BEFORE the h1 were never tested at all:
+     the first project built from this template shipped six h2 nav-card titles
+     ahead of its h1 on every page, and an outside audit found them, not this
+     check (TEMPLATE-NOTES B12). Hidden headings count — a closed menu is still
+     in the outline a screen reader reads. */
+  const first = headings[0];
+  const beforeH1 = first && first.tagName !== 'H1'
+    ? first.tagName.toLowerCase() + ' "' + first.textContent.trim().replace(/\s+/g, ' ').slice(0, 40) + '"'
+    : '';
   const skips = [];
   let prev = 0;
   for (const h of headings) {
@@ -118,6 +128,7 @@ const PROBE = `(() => {
     silent: silent.slice(0, 5),
     h1: document.querySelectorAll('h1').length,
     headings: headings.length,
+    beforeH1,
     skips,
     images: imgs.length,
     broken: imgs.filter((i) => i.complete && i.naturalWidth === 0).length,
@@ -176,7 +187,7 @@ export async function sweep() {
      website has proven nothing — see lib/served.mjs. */
   await assertServingDist(BASE);
 
-  const page = await connect(9400, 'outredge-verify-sweep');
+  const page = await connect('sweep');
   await page.send('Page.enable');
   await page.send('Runtime.enable');
 
@@ -225,6 +236,7 @@ export async function sweep() {
         if (d.spilled.length) problems.push(`content spills its box: ${d.spilled.join(' | ')}`);
         if (d.silent.length) problems.push(`scrolls sideways with no visible sign of it: ${d.silent.join(' | ')}`);
         if (d.h1 !== 1) problems.push(`${d.h1} h1 elements`);
+        if (d.beforeH1) problems.push(`first heading is not the h1: ${d.beforeH1} comes before it`);
         if (d.skips.length) problems.push(`heading skips ${d.skips.join(', ')}`);
         if (d.broken) problems.push(`${d.broken} broken images`);
         if (d.noDimensions) problems.push(`${d.noDimensions} images without width/height`);

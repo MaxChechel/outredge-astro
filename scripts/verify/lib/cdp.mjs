@@ -6,7 +6,8 @@
 // worse trade than 30 lines. Node's built-in WebSocket makes it dependency-free.
 
 import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 /** Where Chrome lives, in the order worth trying. Override with CHROME=. */
 const CANDIDATES = [
@@ -32,35 +33,65 @@ export function chromePath() {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export async function connect(port, profile) {
+/**
+ * Launch a headless Chrome for one check and return a CDP session on its page.
+ *
+ * NO FIXED PORT AND NO SHARED PROFILE (TEMPLATE-NOTES B15). This used to take a
+ * hardcoded debugging port per check (9400, 9401, 9402) and a profile at
+ * `/tmp/<name>`, identical in every project copied from this template. Two
+ * projects verifying at once drove ONE browser between them: a sweep was found
+ * rendering another project's page, and the run died on `TypeError: Cannot
+ * read properties of undefined` rather than saying so.
+ *
+ * Now Chrome is asked for port 0 — the OS picks a free one — and writes the
+ * port it took to `DevToolsActivePort` in its profile, which is read back. The
+ * profile lives in THIS repo's `.verify/chrome/<name>`, so no other checkout
+ * can share it, and it is wiped first so a stale port file from a killed run
+ * cannot be read as this run's.
+ *
+ * @param {string} name  the check's name; one profile per check
+ */
+export async function connect(name) {
+  const profile = resolve('.verify', 'chrome', name);
+  rmSync(profile, { recursive: true, force: true });
+  mkdirSync(profile, { recursive: true });
+
   const chrome = spawn(
     chromePath(),
     [
       '--headless=new',
-      `--remote-debugging-port=${port}`,
+      '--remote-debugging-port=0',
       '--no-first-run',
       '--no-default-browser-check',
       '--disable-gpu',
       '--hide-scrollbars',
-      `--user-data-dir=/tmp/${profile}`,
+      `--user-data-dir=${profile}`,
       'about:blank',
     ],
     { stdio: 'ignore' },
   );
 
+  let port;
   let targets;
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 80; i++) {
     try {
-      targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-      if (targets.length) break;
+      port ??= Number(readFileSync(resolve(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]) || undefined;
+      if (port) {
+        targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+        if (targets.some((t) => t.type === 'page')) break;
+      }
     } catch {
       /* not up yet */
     }
     await sleep(250);
   }
-  if (!targets?.length) {
+  if (!targets?.some((t) => t.type === 'page')) {
     chrome.kill();
-    throw new Error(`verify: Chrome did not open a debugging port on ${port}`);
+    throw new Error(
+      `verify(${name}): Chrome did not open a debugging port within 20s` +
+        (port ? ` (it announced ${port}, which never listed a page)` : ' (no DevToolsActivePort in its profile)') +
+        `.\n  profile: ${profile}`,
+    );
   }
 
   const ws = new WebSocket(targets.find((t) => t.type === 'page').webSocketDebuggerUrl);
@@ -75,21 +106,40 @@ export async function connect(port, profile) {
       pending.delete(m.id);
     }
   };
+  /** Where the page was last sent, so a failure can say which page it was on. */
+  let at = 'about:blank';
   const send = (method, params = {}) =>
     new Promise((res) => {
       const i = ++id;
       pending.set(i, res);
+      if (method === 'Page.navigate') at = params.url;
       ws.send(JSON.stringify({ id: i, method, params }));
     });
 
   return {
     send,
     sleep,
-    /** Evaluate an expression and return its parsed JSON result. */
+    /**
+     * Evaluate an expression and return its parsed JSON result.
+     *
+     * Every way this can come back without a value FAILS, naming the check,
+     * the page and the reason. It used to read `r.result.result.value`
+     * unguarded, so a CDP error — a closed target, another process's browser
+     * on the port — surfaced as `Cannot read properties of undefined` with no
+     * page and no cause (TEMPLATE-NOTES B15).
+     */
     async eval(expression, awaitPromise = false) {
       const r = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise });
+      const where = `verify(${name}) on ${at}`;
+      if (r.error) {
+        throw new Error(`${where}: CDP refused Runtime.evaluate — ${r.error.message ?? JSON.stringify(r.error)}`);
+      }
       if (r.result?.exceptionDetails) {
-        throw new Error(`verify: page threw — ${r.result.exceptionDetails.text}`);
+        const ex = r.result.exceptionDetails;
+        throw new Error(`${where}: page threw — ${ex.exception?.description ?? ex.text}`);
+      }
+      if (!r.result?.result) {
+        throw new Error(`${where}: Runtime.evaluate returned no result — ${JSON.stringify(r).slice(0, 200)}`);
       }
       return r.result.result.value;
     },
@@ -100,13 +150,27 @@ export async function connect(port, profile) {
   };
 }
 
-export const BASE = process.env.BASE ?? 'http://localhost:4321';
+/**
+ * The preview server's port, and the URL every check measures. ONE place
+ * (TEMPLATE-NOTES B13): run.mjs serves on PORT and every check reads BASE, and
+ * both come from here. They used to be read separately — run.mjs from PORT,
+ * this file from BASE with its own 4321 default — so `PORT=4331 npm run verify`
+ * served on 4331 and measured whatever was on 4321.
+ */
+export const PORT = Number(process.env.PORT ?? 4321);
+export const BASE = `http://localhost:${PORT}`;
 
 /**
  * Every page the build emits with the styleguide route on. PROJECT: extend as
  * real pages land — a page that is not in this list is a page nothing verifies.
+ *
+ * ENFORCED, not just requested: the contract `swept pages cover the build`
+ * (contracts.mjs) fails when dist/ emits a page this list does not name, or a
+ * dynamic route family with no member here (TEMPLATE-NOTES B14). For a family,
+ * one page per distinct SHAPE is the rule — the members that between them
+ * render every optional branch and every section type — not every member.
  */
-export const PAGES = ['/', '/contact', '/styleguide'];
+export const PAGES = ['/', '/contact', '/styleguide', '/404'];
 
 /** §9's widths. Not negotiable, and not a sample. */
 export const WIDTHS = [320, 360, 390, 430, 768, 1024, 1440];

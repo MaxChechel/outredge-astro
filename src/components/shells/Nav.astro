@@ -55,9 +55,12 @@ const linkClass =
 <header class="border-line bg-base sticky top-0 z-40 border-b">
   <div class="container-main">
     <nav aria-label="Main" class="h-nav gap-md flex items-center justify-between">
+      {/* flex-none: as a flex item the link would shrink below its own
+          --spacing-nav-logo when the row is crowded, which no check sees as an
+          overflow (TEMPLATE-NOTES A5). */}
       <a
         href="/"
-        class="w-nav-logo inline-flex items-center rounded-sm"
+        class="w-nav-logo inline-flex flex-none items-center rounded-sm"
         aria-label={`${SITE.name} — home`}
         aria-current={here === '/' ? 'page' : undefined}
       >

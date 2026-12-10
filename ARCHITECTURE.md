@@ -89,8 +89,8 @@ references a primitive.
     the moment to add a role for them, not to rename the ramp.
 - **Fluid spacing scale**: `--spacing-3xs / 2xs / xs / sm / md / lg / xl / 2xl /
   3xl / 4xl`, `clamp()` throughout, from a ~2px hairline gap to ~12rem. Plus the
-  section-rhythm trio `--spacing-section-none/sm/md/lg` and the derived
-  `--spacing-section-nav`, unchanged.
+  section-rhythm trio `--spacing-section-none/sm/md/lg` and the page-top step
+  `--spacing-section-nav` (4.4).
   - The namespace is `--spacing-*`, **not `--space-*`** — see the corollary rule
     above.
   - **Naming stays t-shirt permanently. Numeric spacing names are prohibited.**
@@ -508,13 +508,15 @@ padding, the container, and the theme.
   directly against the next — separated by a border or a background change
   rather than by space — need zero padding on an edge. A named step keeps that
   decision inside Section; the alternative is a bespoke class per site.
-- **`spaceTop="nav"`** is the page-top step: the first section on a page must
-  clear the fixed nav. It is not a member of the section scale, and it is
-  **derived, never measured** — the token is nav height plus one `md` step:
+- **`spaceTop="nav"`** is the page-top step: the space between the nav and the
+  first section's content. The nav is **`position: sticky`** — in flow, already
+  occupying its own height — so the step is one `md` step and nothing more:
   ```css
-  --spacing-section-nav: calc(var(--nav-height) + var(--spacing-section-md));
+  --spacing-section-nav: var(--spacing-section-md);
   ```
-  so it stays correct when either input moves.
+  Adding `--nav-height` to it counts the nav twice (64px of dead space above
+  every first heading). Only a `position: fixed` nav, which is out of flow,
+  adds `--nav-height` here.
 - **`width="full"`** keeps the wrapper (theme + spacing behave identically) and
   skips the container's max-width and site margin — full bleed is a container
   variant, not a different component.
@@ -575,8 +577,8 @@ missing required slot **fails the build**.
   owning all instances (single observer / delegation). No per-instance scripts,
   no framework islands for DOM sprinkles. Gzipped size recorded.
 - `const`/`let`, vanilla DOM. No jQuery, no GSAP by default, no smooth-scroll
-  runtime. Reveals via the native scroll-reveal system on `data-reveal` hooks
-  (see 12).
+  runtime. Reveals via the native scroll-reveal module, `src/scripts/reveal.ts`
+  (see 12.2), loaded only on pages with a revealed Section.
 - Reference budget: 543 B gzipped, loaded only on pages that need it.
 
 ## 7. Media rules
@@ -617,7 +619,12 @@ missing required slot **fails the build**.
 
 - DevTools-Protocol rendered checks at **320/360/390/430/768/1024/1440**:
   `scrollWidth === clientWidth` everywhere.
-- Exactly one `h1`, zero heading skips — automated.
+- Exactly one `h1`, **and it is the first heading in document order**; zero
+  heading skips — automated.
+- **The swept page list covers the build.** Every static page the build emits is
+  in the rendered checks' page list, and every dynamic route family has at least
+  one member there — one per distinct shape it renders. A page nothing sweeps is
+  a page nothing verifies.
 - Every image: dimensions + alt; zero broken refs.
 - **Visibility-filtered overflow.** The offender list must skip elements that
   fail `checkVisibility()`. A closed `<details>` keeps its last laid-out
@@ -675,7 +682,18 @@ missing required slot **fails the build**.
   - every external `<script src>` is declared, by exact URL and with a reason,
     in the JS census. No byte budget: someone else serves it.
 - **Referent assertion** before any rendered check: the port under test is
-  serving this build, proven by comparison, not assumed.
+  serving this build, proven by comparison, not assumed. The served port and the
+  measured URL come from one setting; each check's browser takes a free
+  debugging port and a profile inside this repo, so two projects verifying at
+  once cannot drive one browser.
+- **Scroll reveal, pressed in four states**: scripting off, reduced motion, the
+  module failing — nothing hidden in any — and a top-to-bottom read where every
+  group arrives and at least one was hidden before it was reached. And on the
+  built HTML, every page with a reveal group loads the module in a script that
+  runs before DOMContentLoaded.
+- **Every shipped build has a `404.html`, noindexed and absent from the
+  sitemap.** Without it the host answers every unknown URL with the home page
+  and a 200. The status itself is checked after deploy.
 - **Keyboard operability**, driven with real key events: every enabled control
   reachable by Tab, every element that takes focus painting a ring that clears
   **3:1 against the ground behind it** (2.4.7, measured as 1.4.11) — an outline
@@ -695,7 +713,9 @@ is scripted rather than performed by hand, because a gate number nobody can
 reproduce is a number nobody should record.
 
 **The harness is part of the repo.** It lives in `scripts/verify/`, versioned
-alongside the code it checks, and is never a scratch script in `/tmp`.
+alongside the code it checks, and is never a scratch script in `/tmp`. **It runs
+in CI on a clean checkout** (`.github/workflows/verify.yml`, Node from `.nvmrc`):
+a developer machine is not a clean room.
 
 **Every check reports its own executed count, and a pass with zero reported
 checks is a failure.** A verification that cannot say how much it verified has
@@ -829,24 +849,44 @@ Springs are the **default character of this system**, not a special occasion.
 
 ### 12.2 Scroll reveals
 
-- The native reveal system drives transform/opacity through the spring tokens via
-  `data-reveal` hooks.
-- **Reveals are opt-in per Section** (a `reveal` prop). Children stagger via an
-  attribute. **Default off** — a page where everything animates in has no
-  emphasis left to spend.
+- **Reveals are opt-in per Section** (a `reveal` prop). **Default off** — a page
+  where everything animates in has no emphasis left to spend — and never on a
+  page's first section, which is above the fold and usually holds the LCP
+  element.
+- **The group is the trigger; its direct children are what move.** `reveal`
+  sets `data-reveal-group` on Section's inner container. `src/scripts/reveal.ts`
+  writes each child's stagger index and sets `data-reveal="in"` on the group
+  when it reaches the viewport (a group the page jumped past counts as reached).
+  The motion is CSS: a keyframe animation of opacity and `translate` on the
+  spring tokens, 60ms per child — an animation, not a transition, so it
+  replaces no component's own transition list.
+- **Hidden only under `html.js`.** The class is set by an inline script in
+  `<head>`, so a page without scripting never hides anything in the first place.
+- **The failsafe lives in that head script, not in the module.** The module's
+  last act is `data-reveal-ready` on `<html>`; if it is missing at
+  DOMContentLoaded (the module failed to load, or threw), the head script
+  reveals every group. A failsafe inside the module cannot fire when the module
+  is what failed. **This rests on one assumption: the module is a deferred
+  script** (`type="module"` or `defer`, never `async`), which the browser
+  always runs before DOMContentLoaded. Made `async`, imported dynamically or
+  lazy-loaded, it would run after the failsafe and the animation would be
+  silently switched off. Asserted on the built HTML (9).
 - A reveal system that hides content when its script does not run is a
-  content-loss bug, not an animation. Content is visible without JS.
+  content-loss bug, not an animation. **Asserted:** the reveal check (9).
 
 ### 12.3 The reduced-motion contract
 
 Stated once, honoured globally. Under `prefers-reduced-motion`:
 
-- reveals render their content **visible, with no animation** — never hidden;
+- reveals render their content **visible, with no animation** — never hidden:
+  the reveal's hidden state is declared only under
+  `prefers-reduced-motion: no-preference`, not undone by a later override;
 - transitions collapse to near-instant rather than being removed, so state
   changes still read as changes;
 - nothing autoplays.
 
-**Only `transform` and `opacity` are ever animated**, in either mode. They are
+**Only `transform` and `opacity` are ever animated** (the individual `translate`,
+`scale` and `rotate` properties are transforms), in either mode. They are
 the only properties the compositor can animate without layout or paint;
 animating anything else is a performance bug with a visual symptom.
 

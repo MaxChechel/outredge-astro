@@ -1,0 +1,44 @@
+---
+/**
+ * Not found.
+ *
+ * THIS PAGE IS WHAT MAKES A MISSING URL RETURN 404. Cloudflare Pages serves
+ * `404.html` with a 404 status when it exists; without one it treats the site as
+ * a single-page app and answers EVERY unknown path with the home page and a 200.
+ * On the first site built from this template that turned every typo into a
+ * duplicate home page, and PageSpeed parsed the home page's HTML as `/llms.txt`
+ * (TEMPLATE-NOTES A10).
+ *
+ * Noindexed here, and the sitemap skips the `404` route by name. The contract
+ * `404 page ships` in scripts/verify/contracts.mjs asserts dist/404.html exists
+ * and says noindex; the STATUS itself is a fact about the host, checkable only
+ * after a deploy (`curl -sI <origin>/no-such-page` → 404) — a launch checklist
+ * item in README.md.
+ *
+ * PROJECT: keep it. Change the copy and the second link to suit; the page has to
+ * exist whatever it says.
+ */
+import BaseLayout from '../components/shells/BaseLayout.astro';
+import Section from '../components/Section.astro';
+import SectionHeader from '../components/blocks/SectionHeader.astro';
+import Button from '../components/atoms/Button.astro';
+import { SITE } from '../consts';
+---
+
+<BaseLayout title={`Page not found — ${SITE.name}`} description="This page does not exist." noindex>
+  <Section spaceTop="nav" spaceBottom="lg" width="narrow">
+    <div class="gap-lg flex flex-col items-start">
+      <SectionHeader
+        eyebrow="404"
+        heading="Page not found"
+        headingLevel="h1"
+        size="h1"
+        lede="The page you were looking for has moved or does not exist."
+      />
+      <div class="gap-sm flex flex-wrap">
+        <Button href="/" variant="primary">Back to home</Button>
+        <Button href={SITE.contactHref} variant="secondary">Contact</Button>
+      </div>
+    </div>
+  </Section>
+</BaseLayout>

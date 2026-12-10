@@ -22,11 +22,13 @@ import { utilities } from './utilities.mjs';
 import { sweep } from './sweep.mjs';
 import { axe } from './axe.mjs';
 import { keyboard } from './keyboard.mjs';
+import { reveal } from './reveal.mjs';
 
-const PORT = Number(process.env.PORT ?? 4321);
-/* The base URL and the wait-for-server loop moved into lib/preview.mjs, which
-   owns the server's lifecycle and proves what is on the port before returning
-   it. Each check imports BASE from lib/cdp.mjs for itself. */
+/* PORT and BASE are declared once, in lib/cdp.mjs: this file serves on PORT,
+   every check measures BASE, and both derive from the one env var. The
+   wait-for-server loop is lib/preview.mjs, which owns the server's lifecycle
+   and proves what is on the port before returning it. */
+import { PORT } from './lib/cdp.mjs';
 
 function run(cmd, args, env = {}) {
   return new Promise((resolve) => {
@@ -118,6 +120,8 @@ try {
   results.push(await sweep());
   process.stdout.write(dim('  keyboard…                    \r'));
   results.push(await keyboard());
+  process.stdout.write(dim('  reveal…                      \r'));
+  results.push(await reveal());
   process.stdout.write(dim('  axe-core…                    \r'));
   results.push(await axe());
 } finally {
