@@ -172,7 +172,7 @@ const UNUSED_BY_DESIGN = [
     why: 'Clip, the MDX vocabulary video, is on no page in the starter; its rules ship for the project whose content uses it.',
   },
   {
-    names: ['pt-section-none', 'pt-section-sm', 'pb-section-none', 'pb-section-sm'],
+    names: ['pt-section-sm', 'pb-section-sm'],
     why: "Section's spacing props: each value is a literal so the scanner sees it (global.css header); the starter's pages use some values, a project's use others.",
   },
   {

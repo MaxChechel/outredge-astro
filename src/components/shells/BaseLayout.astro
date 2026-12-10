@@ -34,7 +34,12 @@ interface Props {
    * recognises, silently, because structured data has no runtime.
    * PROJECT: extend as page kinds land (AboutPage, CollectionPage, …).
    */
-  pageType?: 'WebPage' | 'ContactPage';
+  pageType?: 'WebPage' | 'ContactPage' | 'CollectionPage';
+  /**
+   * A post: adds a BlogPosting node, the page's main entity. Every value is
+   * one the page prints (its headline, its dates, its cover).
+   */
+  article?: { headline: string; datePublished: string; dateModified?: string; image?: string };
 }
 
 const {
@@ -44,6 +49,7 @@ const {
   noindex = false,
   bare = false,
   pageType = 'WebPage',
+  article,
 } = Astro.props as Props;
 
 const canonical = canonicalUrl(Astro.url.pathname, Astro.site);
@@ -104,7 +110,24 @@ const structuredData = {
       isPartOf: { '@id': SITE_ID },
       inLanguage: SITE.locale,
       ...(ogImageAbsolute && { primaryImageOfPage: ogImageAbsolute }),
+      ...(article && { mainEntity: { '@id': `${canonical}#article` } }),
     },
+    ...(article
+      ? [
+          {
+            '@type': 'BlogPosting',
+            '@id': `${canonical}#article`,
+            headline: article.headline,
+            ...(description && { description }),
+            datePublished: article.datePublished,
+            ...(article.dateModified && { dateModified: article.dateModified }),
+            ...(article.image && { image: new URL(article.image, Astro.site).href }),
+            publisher: { '@id': ORG_ID },
+            mainEntityOfPage: { '@id': `${canonical}#webpage` },
+            inLanguage: SITE.locale,
+          },
+        ]
+      : []),
   ],
 };
 ---

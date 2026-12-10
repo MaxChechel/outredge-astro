@@ -265,12 +265,14 @@ exists.
 Add every new page FILE to `PAGES` in `scripts/verify/lib/cdp.mjs`. **A page
 that is not in that list is a page nothing verifies** — and the build contracts
 fail until it is (for a dynamic route, one page per shape it renders). Pages
-added as content (`slug` entries, built by `src/pages/[slug].astro`) are read
-into the list automatically, and every one is swept.
+added as content (`slug` entries, built by `src/pages/[slug].astro`) and posts
+(`src/content/posts/`, built by `src/pages/posts/[slug].astro`) are read into
+the list automatically, and every one is swept.
 
 A new page joins `sitemap.xml` and `llms.txt` by existing — both read one route
 list, `src/lib/routes.ts`. Its name in `llms.txt` is its entry's `label`, else
-its label in the menus; a page in neither is named by its path. `noindex: true`
+its label in the menus; a page in neither is named by its path. Posts get their
+own `## Posts` list there, newest first, each with its description. `noindex: true`
 on an entry — or a path in `SITE.noindex` — keeps it out of all three of the
 robots tag, the sitemap and llms.txt: one rule, `isNoindexedPath`.
 
@@ -363,22 +365,26 @@ src/components/
                          checkbox · radio), Logo, ClientLogo, VisuallyHidden,
                          JsonLd
   blocks/                SectionHeader, Actions, Faq, CtaBanner, LogoStrip,
-                         ItemCard, Split, FeatureGrid, CardGrid, Stats, Quote
+                         ItemCard, Split, FeatureGrid, CardGrid, Stats, Quote,
+                         PostList
   mdx/                   Figure, Clip, Lede — content vocabulary, MDX only
   shells/                BaseLayout, Nav, Footer
 src/scripts/             one vanilla module per behaviour, loaded once per page
 src/lib/                 urls, media, routes (the one page list the sitemap
                          and llms.txt read), and the collection adapters:
-                         items.ts, site.ts (pages, menus, the noindex rule)
+                         items.ts, site.ts (pages, menus, the noindex rule),
+                         posts.ts
 src/content.config.ts    collections. CMS-shaped from the first commit.
 src/schema/sections.ts   the section types a page is built from: base + project
 src/content/
   pages/                 every page's words: built-in routes and new pages
   site/site.md           shared labels and the menus
   items/                 the items collection (.md editable, .mdx developer-owned)
+  posts/                 one Markdown file per post, at /posts/<slug>
   redirects.yaml         old URLs → new. `{}` when there are none
 src/pages/
   [slug].astro           every page added as content
+  posts/                 index.astro (the list, newest first) and [slug].astro
   [redirects].ts         writes dist/_redirects from redirects.yaml
   404.astro              what makes an unknown URL answer 404 on Pages. Keep it.
   sitemap.xml.ts,        generated from consts and src/lib/routes.ts —

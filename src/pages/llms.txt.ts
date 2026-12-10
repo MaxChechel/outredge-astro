@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { isGroup, type NavLink } from '../data/navigation';
 import { indexedPaths } from '../lib/routes';
 import { SITE, getFooterLinks, getNavigation, pageIndex } from '../lib/site';
+import { postIndex } from '../lib/posts';
 import { canonicalUrl } from '../lib/urls';
 
 /**
@@ -52,11 +53,22 @@ export const GET: APIRoute = async ({ site }) => {
 
   const links = await menuLinks();
   const labels = new Map((await pageIndex()).map((p) => [p.path, p.label]));
-  const pages: Entry[] = (await indexedPaths()).map((path) => {
-    const link = links.get(path);
-    return { name: labels.get(path) ?? link?.label ?? path, path, note: link?.description };
-  });
-  const sections: [string, Entry[]][] = [['Pages', pages]];
+  /* Posts get their own heading, each with its description: the same indexed
+     paths, split, so a post is listed once and only if it is indexed. */
+  const posts = new Map((await postIndex()).map((p) => [p.path, p]));
+  const indexed = await indexedPaths();
+  const pages: Entry[] = indexed
+    .filter((path) => !posts.has(path))
+    .map((path) => {
+      const link = links.get(path);
+      return { name: labels.get(path) ?? link?.label ?? path, path, note: link?.description };
+    });
+  /* Newest first, as /posts lists them (postIndex's order), not by path. */
+  const indexedSet = new Set(indexed);
+  const postEntries: Entry[] = [...posts.values()]
+    .filter((p) => indexedSet.has(p.path))
+    .map((p) => ({ name: p.title, path: p.path, note: p.description }));
+  const sections: [string, Entry[]][] = [['Pages', pages], ...(postEntries.length ? [['Posts', postEntries] as [string, Entry[]]] : [])];
 
   const body = [
     `# ${inline(SITE.name)}`,

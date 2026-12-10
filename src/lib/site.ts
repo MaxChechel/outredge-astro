@@ -19,7 +19,7 @@ type PageEntry = Omit<CollectionEntry<'pages'>, 'data'> & { data: PageData };
 type Route = NonNullable<PageData['route']>;
 
 /** Where each built-in page lives. */
-const ROUTE_PATHS: Record<Route, string> = { home: '/', contact: '/contact', '404': '/404' };
+const ROUTE_PATHS: Record<Route, string> = { home: '/', contact: '/contact', '404': '/404', posts: '/posts' };
 
 /** A link drawn as a button. `external` when it leaves this site. */
 export interface LinkView {
@@ -147,7 +147,7 @@ const toActions = (actions: readonly { label: string; href: string; style: 'butt
  * upscale, but `getImage()` still reports the width asked for, so an unclamped
  * candidate names a file smaller than it claims (src/lib/items.ts, same rule).
  */
-async function toPicture(p: { src: ImageMetadata; alt: string }, widths: readonly number[]): Promise<PictureView> {
+export async function toPicture(p: { src: ImageMetadata; alt: string }, widths: readonly number[]): Promise<PictureView> {
   const candidates = widths.filter((w) => w < p.src.width);
   candidates.push(Math.min(Math.max(...widths), p.src.width));
   const fallback = candidates[Math.floor((candidates.length - 1) / 2)];
@@ -190,26 +190,36 @@ const PROSE_TAGS: Record<string, readonly string[]> = {
   br: [],
 };
 
-function proseHtml(entry: PageEntry): string {
-  const where = entry.data.route ?? entry.data.slug;
-  const html = entry.rendered?.html ?? '';
+/**
+ * A rendered Markdown body, held to PROSE_TAGS. `where` names the entry in the
+ * error ("pages: \"pricing\"", "posts: \"spring-update\""); `picture` says
+ * where a picture goes instead, for that collection.
+ */
+export function checkedProse(where: string, html: string, picture: string): string {
   for (const m of html.matchAll(/<([a-zA-Z][\w-]*)((?:\s+[^\s=>]+(?:="[^"]*")?)*)\s*\/?>/g)) {
     const [, tag, attrs] = m;
     const allowed = PROSE_TAGS[tag.toLowerCase()];
     if (!allowed) {
       throw new Error(
-        `pages: "${where}" body has a <${tag}>. A page body is plain Markdown — paragraphs, ## and ### subheadings, ` +
-          'lists, links, bold, italic, quotes, inline code. A picture goes in a `split` or `cards` section; anything else needs a developer.',
+        `${where} body has a <${tag}>. A body is plain Markdown — paragraphs, ## and ### subheadings, ` +
+          `lists, links, bold, italic, quotes, inline code. ${picture}; anything else needs a developer.`,
       );
     }
     for (const [, name] of attrs.matchAll(/\s+([^\s=>]+)/g)) {
       if (!allowed.includes(name)) {
-        throw new Error(`pages: "${where}" body has a <${tag} ${name}=…>. HTML attributes are not part of a page body: write plain Markdown.`);
+        throw new Error(`${where} body has a <${tag} ${name}=…>. HTML attributes are not part of a body: write plain Markdown.`);
       }
     }
   }
   return html;
 }
+
+const proseHtml = (entry: PageEntry): string =>
+  checkedProse(
+    `pages: "${entry.data.route ?? entry.data.slug}"`,
+    entry.rendered?.html ?? '',
+    'A picture goes in a `split` or `cards` section',
+  );
 
 async function toSection(s: SectionInput, entry: PageEntry): Promise<SectionView> {
   switch (s.type) {

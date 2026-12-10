@@ -1,0 +1,81 @@
+---
+/**
+ * /posts/<slug> — one post: its date, headline and description, its cover,
+ * then its body.
+ *
+ * Adding a post is adding a file to src/content/posts/: it is built here,
+ * listed on /posts, in the sitemap and llms.txt (src/lib/routes.ts), and swept
+ * by verify (scripts/verify/lib/cdp.mjs, one post per shape).
+ */
+import type { GetStaticPaths } from 'astro';
+import BaseLayout from '../../components/shells/BaseLayout.astro';
+import Section from '../../components/Section.astro';
+import TextLink from '../../components/atoms/TextLink.astro';
+import { formatDay, getPosts, type PostView } from '../../lib/posts';
+import { SITE, getLabels, getPage } from '../../lib/site';
+
+export const getStaticPaths = (async () =>
+  (await getPosts()).map((post) => ({ params: { slug: post.slug }, props: { post } }))) satisfies GetStaticPaths;
+
+const { post } = Astro.props as { post: PostView };
+const labels = await getLabels();
+/* The list's own name ("Posts") leads back to it: the posts page entry's label. */
+const index = await getPage('posts');
+const published = formatDay(post.date, SITE.locale);
+const updated = post.updated && formatDay(post.updated, SITE.locale);
+---
+
+<BaseLayout
+  title={`${post.title} — ${SITE.name}`}
+  description={post.description}
+  article={{
+    headline: post.title,
+    datePublished: published.iso,
+    dateModified: updated?.iso,
+    image: post.cover?.src,
+  }}
+>
+  <Section as="header" spaceTop="nav" spaceBottom="md">
+    <div class="gap-sm measure flex flex-col items-start">
+      <p class="text-eyebrow">
+        <TextLink href={index.path}>{index.label}</TextLink>
+      </p>
+      <h1 class="text-h1">{post.title}</h1>
+      <p class="text-large text-secondary">{post.description}</p>
+      <p class="text-caption text-tertiary">
+        <time datetime={published.iso}>{published.text}</time>
+        {
+          updated && (
+            <>
+              {' · '}
+              {labels.updated} <time datetime={updated.iso}>{updated.text}</time>
+            </>
+          )
+        }
+      </p>
+    </div>
+  </Section>
+  {
+    post.cover && (
+      <Section space="none">
+        {/* `measure` on a wrapper, not the image: it sets max-width, which
+             would replace the image's own max-width: 100%, and 68ch is wider
+             than a phone. */}
+        <div class="measure">
+          <img
+            class="border-line w-full rounded-md border"
+            src={post.cover.src}
+            srcset={post.cover.srcset}
+            sizes="(min-width: 44rem) 40rem, 100vw"
+            width={post.cover.width}
+            height={post.cover.height}
+            alt={post.cover.alt}
+          />
+        </div>
+      </Section>
+    )
+  }
+  <Section spaceTop="md" spaceBottom="lg">
+    <div class="prose" set:html={post.html} />
+  </Section>
+</BaseLayout>

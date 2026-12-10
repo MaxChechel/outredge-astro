@@ -77,7 +77,7 @@ const header = {
  * path is relative to the page entry: `../../assets/pages/<file>`. `alt` is
  * required: describe what is IN the picture, specifically, in a sentence.
  */
-const picture = (image: ImageFn) =>
+export const picture = (image: ImageFn) =>
   z.object({ src: image(), alt: z.string().min(1, 'describe what is in the picture, in a sentence.') }).strict();
 
 /** Every item in the items collection, as cards, in their `order`. */

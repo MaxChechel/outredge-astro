@@ -1,4 +1,5 @@
 import { isNoindexedPath, pageIndex } from './site';
+import { postIndex } from './posts';
 
 /**
  * The pages a crawler is told about — ONE list, read by `sitemap.xml` and
@@ -18,8 +19,10 @@ import { isNoindexedPath, pageIndex } from './site';
  *   crawler should find it by getting a 404, not by being told);
  * - the pages added AS CONTENT (`slug` entries in src/content/pages/), which
  *   src/pages/[slug].astro builds — from the same adapter, so a page that
- *   exists is listed and a page that is listed exists. PROJECT: another
- *   collection-driven route contributes its entries here the same way.
+ *   exists is listed and a page that is listed exists;
+ * - the posts (src/content/posts/), which src/pages/posts/[slug].astro builds,
+ *   from src/lib/posts.ts in the same way. PROJECT: another collection-driven
+ *   route contributes its entries here the same way.
  *
  * Then every noindexed path comes out, by THE ONE RULE BaseLayout's robots tag
  * reads (`isNoindexedPath`). A page told not to be indexed and then listed is a
@@ -37,7 +40,10 @@ const filePaths: readonly string[] = Object.keys(pageModules)
 let paths: Promise<readonly string[]> | undefined;
 export function indexedPaths(): Promise<readonly string[]> {
   paths ??= (async () => {
-    const contentPaths = (await pageIndex()).filter((p) => p.isNew).map((p) => p.path);
+    const contentPaths = [
+      ...(await pageIndex()).filter((p) => p.isNew).map((p) => p.path),
+      ...(await postIndex()).map((p) => p.path),
+    ];
     const all = [...new Set([...filePaths, ...contentPaths])];
     const kept = await Promise.all(all.map(async (path) => ((await isNoindexedPath(path)) ? [] : [path])));
     return kept.flat().sort();

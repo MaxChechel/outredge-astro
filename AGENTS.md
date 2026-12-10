@@ -98,7 +98,7 @@ reviews the preview and merges.
 ## What you may change
 
 - `src/content/pages/*.md` — the words on every page. The built-in pages each
-  have a `route` (`home`, `contact`, `404`); a page you add has a `slug` instead.
+  have a `route` (`home`, `contact`, `404`, `posts`); a page you add has a `slug` instead.
   A page is a hero (its own fields) and a list of `sections`, each one of the
   types in `src/schema/sections.ts`. Text written in Markdown below a page's
   front matter is its body, and it shows where the page's `prose` section
@@ -107,9 +107,11 @@ reviews the preview and merges.
   (`nav`, `footer`).
 - `src/content/items/*.md` — the items shown as cards. `.mdx` items are
   developer-owned: do not touch them.
+- `src/content/posts/*.md` — the posts, each at `/posts/<slug>` and listed on
+  `/posts` newest first. A post's body is its Markdown, like a page's.
 - `src/content/redirects.yaml` — old URLs and where they go now.
-- New or replaced pictures in `src/assets/items/`, `src/assets/clients/` and
-  `src/assets/pages/`, referenced from content.
+- New or replaced pictures in `src/assets/items/`, `src/assets/clients/`,
+  `src/assets/pages/` and `src/assets/posts/`, referenced from content.
 
 Every field is checked by the schema in `src/content.config.ts` (and the section
 types in `src/schema/sections.ts`). Read the comment above a field before you
@@ -125,7 +127,7 @@ drifts fails anyway.
 ## Skills
 
 There is a skill for each kind of edit, in `.claude/skills/`: **update-copy**,
-**faq-edit**, **new-item**, **swap-image**, **new-page** and
+**faq-edit**, **new-item**, **new-post**, **swap-image**, **new-page** and
 **rename-or-remove**. Use the one that fits the request; each ends with the
 steps below.
 

@@ -1,6 +1,6 @@
 ---
 name: rename-or-remove
-description: Change the slug (URL) of a page, or remove a page or an item. Use whenever a slug changes or something with a URL is deleted; other skills hand off to this one.
+description: Change the slug (URL) of a page or a post, or remove a page, a post or an item. Use whenever a slug changes or something with a URL is deleted; other skills hand off to this one.
 ---
 
 # Rename or remove
@@ -12,9 +12,10 @@ does, and names each URL.
 ## Steps
 
 1. **Work out the old URL.** A page added as content (it has a `slug`) lives at
-   `/<slug>`. The built-in pages (`route: home`, `contact`, `404`) cannot be
-   renamed or removed here: that is a developer change. Items have no page of
-   their own, so renaming or removing one needs no redirect.
+   `/<slug>`; a post lives at `/posts/<slug>`. The built-in pages (`route:
+   home`, `contact`, `404`, `posts`) cannot be renamed or removed here: that is
+   a developer change. Items have no page of their own, so renaming or removing
+   one needs no redirect.
 2. **Make the change**: edit the `slug` field, and rename the file to match;
    or delete the entry.
 3. **Add a redirect in the same PR** in `src/content/redirects.yaml`, keyed by

@@ -203,6 +203,18 @@ export function contentPages(dir = resolve('src/content/pages')) {
 }
 
 /**
+ * The posts (src/content/posts/*.md), which src/pages/posts/[slug].astro
+ * builds: /posts/<slug>. EVERY one is swept, for the reason every content page
+ * is — a post's body is whatever its editor wrote, so each is its own shape —
+ * and read from the content for the same reason. PROJECT: a site with hundreds
+ * of posts may sweep a sample instead; that is a ruling, recorded where
+ * EVERY_MEMBER_SWEPT lives (contracts.mjs), not a quiet edit here.
+ */
+export function postPages(dir = resolve('src/content/posts')) {
+  return contentPages(dir).map((p) => `/posts${p}`);
+}
+
+/**
  * Every page the build emits with the styleguide route on. PROJECT: extend as
  * real pages land — a page that is not in this list is a page nothing verifies.
  *
@@ -212,7 +224,7 @@ export function contentPages(dir = resolve('src/content/pages')) {
  * one page per distinct SHAPE is the rule — the members that between them
  * render every optional branch and every section type — not every member.
  */
-export const PAGES = ['/', '/contact', '/styleguide', '/404', ...contentPages()];
+export const PAGES = ['/', '/contact', '/styleguide', '/404', '/posts', ...contentPages(), ...postPages()];
 
 /** §9's widths. Not negotiable, and not a sample. */
 export const WIDTHS = [320, 360, 390, 430, 768, 1024, 1440];

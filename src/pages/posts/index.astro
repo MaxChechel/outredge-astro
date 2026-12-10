@@ -1,0 +1,27 @@
+---
+/**
+ * /posts — every post, newest first.
+ *
+ * THE WORDS ARE CONTENT: the heading, the lede and any closing section are
+ * src/content/pages/posts.md (`route: posts`); the list is the posts
+ * collection, read through src/lib/posts.ts. This file only puts them in order.
+ */
+import BaseLayout from '../../components/shells/BaseLayout.astro';
+import PageHero from '../../components/PageHero.astro';
+import Section from '../../components/Section.astro';
+import SectionStack from '../../components/SectionStack.astro';
+import PostList from '../../components/blocks/PostList.astro';
+import { getPage } from '../../lib/site';
+import { getPosts } from '../../lib/posts';
+
+const page = await getPage('posts');
+const posts = await getPosts();
+---
+
+<BaseLayout title={page.title} description={page.description} ogImage={page.ogImage} pageType="CollectionPage">
+  <PageHero page={page} split={Boolean(page.lede)} />
+  <Section space="none" spaceBottom="lg">
+    <PostList posts={posts} />
+  </Section>
+  <SectionStack sections={page.sections} />
+</BaseLayout>

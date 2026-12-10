@@ -3,6 +3,7 @@ labels:
   skipLink: Skip to main content
   menu: Menu
   contact: Contact
+  updated: Updated
 nav:
   - label: The system
     columns:
@@ -48,6 +49,8 @@ footer:
     label: Questions
   - href: /sections
     label: Sections
+  - href: /posts
+    label: Posts
   - href: /contact
     label: Contact
 ---

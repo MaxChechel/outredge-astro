@@ -921,12 +921,12 @@ function llmsTxtResolves() {
  * list's own comment to make. Host and data files (robots, sitemap) are not
  * pages and are skipped.
  *
- * EXCEPT THE PAGES ADDED AS CONTENT (`[slug].astro`): every one of them must be
- * swept. A content page is its own list of sections, so each is its own shape,
+ * EXCEPT THE PAGES ADDED AS CONTENT (`[slug].astro`, `posts/[slug].astro`):
+ * every one of them must be swept. A content page is its own list of sections, so each is its own shape,
  * and PAGES reads them from src/content/pages/ (`contentPages()`, cdp.mjs) — a
  * page that read misses is a page nobody checks.
  */
-const EVERY_MEMBER_SWEPT = new Set(['[slug].astro']);
+const EVERY_MEMBER_SWEPT = new Set(['[slug].astro', 'posts/[slug].astro']);
 
 function sweptPagesCoverTheBuild() {
   const notes = [];
@@ -1007,7 +1007,7 @@ function sweptPagesCoverTheBuild() {
           failures++;
           notes.push(
             `${page} is a page added as content (src/pages/${file}) and nothing sweeps it — ` +
-              '`contentPages()` in scripts/verify/lib/cdp.mjs did not read its `slug:` line.',
+              `\`${file.startsWith('posts/') ? 'postPages' : 'contentPages'}()\` in scripts/verify/lib/cdp.mjs did not read its \`slug:\` line.`,
           );
         }
       }
