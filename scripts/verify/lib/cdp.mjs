@@ -122,6 +122,23 @@ export async function connect(name) {
     /**
      * Evaluate an expression and return its parsed JSON result.
      *
+     * A PROBE IS A STRING, and three things break one. Probes are template
+     * literals in the check that sends them, so inside one:
+     * - a nested dollar-brace is interpolated by NODE, at definition time — a
+     *   SyntaxError at import. Use string concatenation inside the probe;
+     * - a backtick anywhere, a comment included, closes the literal;
+     * - `\s` is consumed as an unrecognised string escape and reaches the page
+     *   as `s`, so `/\s+/g` runs as `/s+/g`. It does not throw: it once
+     *   rewrote every letter "s" in a check's evidence while the check itself
+     *   was right. Write `\\s`, and every other regex backslash doubled.
+     * Or write the probe as a function and send `(${fn.toString()})()` — the
+     * reveal check does — which has none of the three.
+     *
+     * A PROBE THAT SCROLLS uses `behavior: 'instant'`. The site sets
+     * `scroll-behavior: smooth` and `scrollIntoView` obeys it, so a probe
+     * measures wherever the animation had got to: two cards were once "pressed"
+     * mid-scroll, never reached, and the line read green.
+     *
      * Every way this can come back without a value FAILS, naming the check,
      * the page and the reason. It used to read `r.result.result.value`
      * unguarded, so a CDP error — a closed target, another process's browser

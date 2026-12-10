@@ -18,11 +18,12 @@ import { buildWarnings, ensureBuild } from './lib/builds.mjs';
 import { contrast } from './contrast.mjs';
 import { contracts } from './contracts.mjs';
 import { jsCensus } from './js-census.mjs';
-import { utilities } from './utilities.mjs';
+import { utilities, unusedRules } from './utilities.mjs';
 import { sweep } from './sweep.mjs';
 import { axe } from './axe.mjs';
 import { keyboard } from './keyboard.mjs';
 import { reveal } from './reveal.mjs';
+import { turnstile } from './turnstile.mjs';
 
 /* PORT and BASE are declared once, in lib/cdp.mjs: this file serves on PORT,
    every check measures BASE, and both derive from the one env var. The
@@ -54,6 +55,10 @@ try {
   // code. tsconfig's `exclude` lists node_modules explicitly; without it,
   // `exclude` REPLACES TypeScript's defaults, every dependency gets type-checked,
   // and this times out and "passes" on partial output.
+  //
+  // All three counts are parsed, never the tail: `astro check | tail -3` prints
+  // the warnings line, the hints line and `Result`, and the error count and the
+  // errors themselves sit above them — a run with one error looks clean.
   process.stdout.write(dim('  astro check…\r'));
   const check = await run('npx', ['astro', 'check']);
   const counts = /(\d+) errors?[\s\S]*?(\d+) warnings?[\s\S]*?(\d+) hints?/.exec(
@@ -103,6 +108,7 @@ try {
   // --- static checks, straight off dist --------------------------------------
   results.push(contrast());
   results.push(utilities());
+  results.push(unusedRules());
   results.push(jsCensus());
   process.stdout.write(dim('  build contracts…             \r'));
   results.push(contracts());
@@ -124,6 +130,17 @@ try {
   results.push(await reveal());
   process.stdout.write(dim('  axe-core…                    \r'));
   results.push(await axe());
+
+  // --- the configured build, served, for what only it renders ----------------
+  // The Turnstile widget exists only with a site key. One preview at a time
+  // (a second `astro preview` reports "already running" and serves nothing,
+  // lib/served.mjs), so dist/'s server stops first; the same port, proven to
+  // be serving the configured build before anything is measured on it.
+  preview.stop();
+  process.stdout.write(dim('  serving the configured build… \r'));
+  preview = await startPreview({ port: PORT, dist: ensureBuild('configured').dir });
+  process.stdout.write(dim('  Turnstile fit (network)…      \r'));
+  results.push(await turnstile());
 } finally {
   preview?.stop();
 }

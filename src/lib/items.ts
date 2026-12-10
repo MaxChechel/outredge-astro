@@ -1,5 +1,10 @@
 import { getCollection, render, type CollectionEntry } from 'astro:content';
 import { getImage } from 'astro:assets';
+import type { ItemData } from '../content.config';
+
+/** An entry with its `data` typed. `CollectionEntry<'items'>['data']` is `any`
+    (content.config.ts says why), so annotating with it checks nothing. */
+type ItemEntry = Omit<CollectionEntry<'items'>, 'data'> & { data: ItemData };
 
 /**
  * The `items` view-model adapter (§5).
@@ -45,7 +50,7 @@ const COVER_WIDTHS = [400, 800, 1200];
 /** The `src` fallback, for the rare client that ignores srcset. */
 const COVER_FALLBACK = 800;
 
-async function toView(entry: CollectionEntry<'items'>): Promise<ItemView> {
+async function toView(entry: ItemEntry): Promise<ItemView> {
   const cover = entry.data.cover;
 
   /* Clamp every candidate to the source's REAL width. Astro will not upscale,
@@ -82,7 +87,7 @@ async function toView(entry: CollectionEntry<'items'>): Promise<ItemView> {
  * filter THIS — never a second hardcoded list, which is how orphans happen.
  */
 export async function getItems(): Promise<ItemView[]> {
-  const entries = await getCollection('items', (entry: CollectionEntry<'items'>) => !entry.data.draft);
+  const entries = await getCollection('items', (entry: ItemEntry) => !entry.data.draft);
   const views = await Promise.all(entries.map(toView));
   /* Unique by construction while the key was the filename; a field has to be
      made unique. Two items on one slug would shadow each other in every route
@@ -112,7 +117,7 @@ export async function getItems(): Promise<ItemView[]> {
 export async function getItemBody(slug: string) {
   /* By the slug FIELD. `getEntry('items', slug)` looks up the entry id, which
      only equals the slug while the loader is glob() over files named for it. */
-  const [entry] = await getCollection('items', (e: CollectionEntry<'items'>) => e.data.slug === slug);
+  const [entry] = await getCollection('items', (e: ItemEntry) => e.data.slug === slug);
   if (!entry) throw new Error(`getItemBody: no item "${slug}"`);
   const { Content } = await render(entry);
   return { Content, title: entry.data.title };

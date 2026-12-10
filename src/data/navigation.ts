@@ -17,6 +17,18 @@ export interface NavLink {
  * One column of a mega-menu panel. The `title` is a real heading in the panel's
  * outline, not a styled label — a panel of thirty links with no headings is a
  * list a screen-reader user has to read end to end to navigate.
+ *
+ * TWO RENDER SITES. Nav.astro draws a column twice — the desktop panel and the
+ * mobile fold — and they are structurally different on purpose (a disclosure vs
+ * a nested <details>), so the compiler cannot pair them. A field added here
+ * (an `href` for a column's landing page is the usual one) is wired in BOTH or
+ * it is a page reachable on a laptop and not on a phone. The first project on
+ * this system shipped exactly that, and later a mobile menu with zero links.
+ * And a link that exists is not a link that is usable: an eyebrow-sized heading
+ * link measured 11px tall, and reached WCAG 2.5.8's 24px only with block padding
+ * cancelled by an equal negative margin, so nothing around it moved.
+ * (Described, not named: the Tailwind scanner reads comments too, and a class
+ * named here would ship as dead CSS.)
  */
 export interface NavColumn {
   title: string;

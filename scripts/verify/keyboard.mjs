@@ -32,6 +32,16 @@
 // was dropped: no injected fault could make it fail, because the browser will not
 // let a native group misbehave. A check whose red path cannot be reached is a
 // check §9 does not count — so it became the assertion above, which can.)
+//
+// WHY FOCUS AND NOT HOVER. Headless hover probing is unreliable three ways, all
+// measured on the first project built on this system: CSS.forcePseudoState sets
+// :hover for rendering but getComputedStyle does not see it; headless reports
+// `hover: none` unless pointer capability is emulated, so every
+// `@media (hover: hover)` rule is inert; and transitions do not tick without a
+// compositor frame, so a transitioned property reads its START value. So this
+// check drives focus, with real Tab key events the browser does honour. Where a
+// hover state on a control matters, give it a `:focus-visible` twin with the
+// same declarations — accessibility asks for one anyway — and assert the twin.
 
 import { connect, PAGES, BASE } from './lib/cdp.mjs';
 import { assertServingDist } from './lib/served.mjs';

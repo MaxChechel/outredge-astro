@@ -313,8 +313,13 @@ function internalLinksResolve() {
  *   js               block comments, and line comments at the start of a line
  *                    (where a minifier leaves `//# sourceMappingURL`)
  *   txt              `#` lines (robots.txt)
+ *   llms.txt         `<!--`: it is MARKDOWN served as .txt (llmstxt.org), so
+ *                    its `#` lines are headings and its comments are HTML ones
  * Host-consumed files (_headers, _redirects) are never served and are skipped.
  */
+/** Served as .txt, written in Markdown (llmstxt.org): `#` is a heading there. */
+const MARKDOWN_TXT = new Set(['llms.txt', 'llms-full.txt']);
+
 function noCommentsShipped() {
   const notes = [];
   let checks = 0;
@@ -352,6 +357,7 @@ function noCommentsShipped() {
       } else if (ext === 'svg' || ext === 'xml') hits = markupComments(code);
       else if (ext === 'css') hits = cssComments(code);
       else if (ext === 'js' || ext === 'mjs') hits = jsComments(code);
+      else if (MARKDOWN_TXT.has(file)) hits = markupComments(code);
       else if (ext === 'txt') hits = [...code.matchAll(/^[ \t]*#.{0,48}/gm)].map((m) => m[0]);
 
       checks++;
@@ -738,6 +744,89 @@ function notFoundPageShips() {
 }
 
 /**
+ * D17 — LLMS.TXT IS WELL-FORMED, AND EVERY LINK IN IT IS A PAGE WORTH INDEXING.
+ *
+ * /llms.txt is an index for language models (llmstxt.org): one H1, a blockquote
+ * summary, then `## ` sections of `- [name](url): note` links. It is generated
+ * from the same page list as the sitemap, and this asserts the result, not the
+ * generator — per shipped build: the file exists; its shape is the format's; it
+ * links something; and every link is absolute on the canonical origin, names a
+ * page this build emits, and that page is not noindexed. A link the model
+ * follows to a 404 or to a page the site told crawlers to ignore is the index
+ * contradicting the site.
+ */
+function llmsTxtResolves() {
+  const notes = [];
+  let checks = 0;
+  let failures = 0;
+  const fail = (msg) => {
+    failures++;
+    notes.push(msg);
+  };
+
+  for (const build of shippedBuilds()) {
+    if (!build.ok) {
+      checks++;
+      fail(`${build.name}: build failed — ${build.log}`);
+      continue;
+    }
+    const failedBefore = failures;
+    const file = join(build.dir, 'llms.txt');
+    checks++;
+    if (!existsSync(file)) {
+      fail(`${build.name}: no llms.txt — restore src/pages/llms.txt.ts.`);
+      continue;
+    }
+    const lines = readFileSync(file, 'utf8').split('\n');
+
+    checks++;
+    const h1s = lines.filter((l) => /^# /.test(l)).length;
+    if (!/^# \S/.test(lines[0] ?? '') || h1s !== 1) {
+      fail(`${build.name}: llms.txt must open with its one H1 ("# Name") — first line ${JSON.stringify(lines[0])}, ${h1s} H1 line(s).`);
+    }
+    checks++;
+    const firstSection = lines.findIndex((l) => /^## /.test(l));
+    const quote = lines.findIndex((l) => /^> \S/.test(l));
+    if (quote < 0 || (firstSection >= 0 && quote > firstSection)) {
+      fail(`${build.name}: llms.txt has no "> summary" blockquote before its first section.`);
+    }
+
+    const links = [];
+    lines.forEach((l, i) => {
+      if (firstSection < 0 || i <= firstSection || l === '' || /^## \S/.test(l)) return;
+      const m = /^- \[((?:[^\]\\]|\\.)+)\]\(([^)\s]+)\)(?:: \S.*)?$/.exec(l);
+      checks++;
+      if (!m) fail(`${build.name}: llms.txt line ${i + 1} is not "## Section" or "- [name](url): note" — ${JSON.stringify(l.slice(0, 60))}`);
+      else links.push({ line: i + 1, url: m[2] });
+    });
+    checks++;
+    if (!links.length) fail(`${build.name}: llms.txt links nothing — an index with no entries.`);
+
+    for (const { line, url } of links) {
+      checks++;
+      if (!SITE_ORIGIN || !url.startsWith(`${SITE_ORIGIN}/`)) {
+        fail(`${build.name}: llms.txt line ${line} links ${url} — every link is absolute on the canonical origin (${SITE_ORIGIN}).`);
+        continue;
+      }
+      const path = new URL(url).pathname.replace(/^\//, '').replace(/\/$/, '');
+      const target = [path === '' ? 'index.html' : null, `${path}.html`, `${path}/index.html`].find(
+        (c) => c && existsSync(join(build.dir, c)),
+      );
+      if (!target) {
+        fail(`${build.name}: llms.txt line ${line} links ${url}, which this build does not emit.`);
+        continue;
+      }
+      const robots = tags(readFileSync(join(build.dir, target), 'utf8'), 'meta').find((t) => attr(t, 'name') === 'robots');
+      if (robots && /noindex/.test(attr(robots, 'content') ?? '')) {
+        fail(`${build.name}: llms.txt line ${line} links ${url}, which is noindexed — the index contradicts the page.`);
+      }
+    }
+    if (failures === failedBefore) notes.push(`${build.name}: llms.txt well-formed, ${links.length} link(s), all built and indexable`);
+  }
+  return { checks, failures, notes };
+}
+
+/**
  * B14 — THE SWEPT PAGE LIST COVERS WHAT THE BUILD EMITS.
  *
  * Every rendered check — sweep, keyboard, reveal, axe — walks `PAGES` in
@@ -932,6 +1021,7 @@ const CONTRACTS = [
   ['reveal runs before DOMContentLoaded (§12.2)', revealRunsBeforeDomContentLoaded],
   ['swept pages cover the build', sweptPagesCoverTheBuild],
   ['404 page ships', notFoundPageShips],
+  ['llms.txt resolves', llmsTxtResolves],
   ['`as` reserved for Section (§4.2)', asPropReservedForSection],
   ['`slot` reserved by Astro', slotPropReserved],
   ['production omits styleguide (§2.4)', productionOmitsStyleguide],

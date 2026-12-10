@@ -89,6 +89,10 @@ export default defineConfig({
   // /work.html, which Pages serves at /work. `directory` format would emit
   // /work/index.html and serve /work/ with a trailing slash instead.
   // src/lib/urls.ts normalizes the ".html" back out of canonical URLs.
+  //
+  // A HOST DECISION, not a build one: it works because Pages maps /work to
+  // work.html. Moving host means checking that host does the same — on Vercel,
+  // every page but the home 404s until `cleanUrls: true` is set.
   build: { format: 'file' },
 
   // MDX carries the content vocabulary in §4.5 — <Figure>, <Clip>, <Lede>. The

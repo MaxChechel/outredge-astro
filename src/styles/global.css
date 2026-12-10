@@ -1,4 +1,11 @@
 @import 'tailwindcss';
+/* The scanner reads every file in the project AS TEXT and generates a utility
+   for any word it recognises — so the repo's own documentation (WORKLOG,
+   ARCHITECTURE, README, TRAPS) and the verify harness were shipping CSS nothing
+   used: 13 rules, from prose about classes. They are not markup. Asserted by
+   the `unused rules` check. */
+@source not "../../*.md";
+@source not "../../scripts";
 @import './springs.css';
 
 /* ==========================================================================
@@ -32,6 +39,17 @@
 
    This is the single most expensive mistake available in this codebase,
    because it fails silently and looks like a CSS bug.
+
+   -------------------------------------------------------------------------
+   THE TRAP BEHIND EVERY RULE THAT "ISN'T WINNING": utilities beat
+   @layer components. Tailwind's utilities layer comes after the components
+   layer, so `text-primary` or `w-full` in the markup overrides any rule here
+   that sets the same property, whatever its specificity. The first project
+   built on this system lost three rules to it: an arrow that stayed ink-on-ink
+   when its circle filled, twice, and a cropped logo rendered squashed. Two
+   escapes: take the utility out of the markup and let the component rule own
+   the resting state, or express the rule in a property no utility sets (a crop
+   as `min-width`, which outranks `width` anyway).
    ========================================================================== */
 
 /* ==========================================================================
@@ -768,6 +786,11 @@
    These classes are the ONLY way to apply type in this system. There is no bare
    `text-<size>` utility to fall back to — the scale is not in @theme (§1b) —
    so an element either wears a named style or inherits one.
+
+   AND NO VARIANTS: `md:text-h5` does not exist, because a class in
+   @layer components gets none. Deliberate — type does not jump at a
+   breakpoint; every step is fluid instead. When a label will not fit at a
+   narrow width, the answer is hyphenation or a layout change, not a type step.
 
    Visual size is fully decoupled from heading level. `.text-h2` is a SIZE
    decision; <h2> is an OUTLINE decision; a component takes the level as a prop
@@ -1748,6 +1771,34 @@
   @media (hover: hover) {
     .nav-panel-link:hover {
       background-color: var(--bg-subtle);
+    }
+  }
+}
+
+/* --- Turnstile fit --------------------------------------------------------
+   Turnstile's `data-size="flexible"` governs the width ABOVE 300px only: the
+   challenge frame inside keeps a hard 300px floor. This template's contact
+   column is 280px on a 320px phone, so the frame overran the column by 20px —
+   through the site margin, flush with the screen edge — and on any narrower
+   column it scrolls the page. The frame sits in a closed shadow root, so the DOM
+   reports its host at the column's width and only the pixels show the overrun
+   (measured on the configured build, 2026-12-09).
+
+   `zoom`, NOT `transform: scale()`: scale paints smaller and leaves the original
+   box in the layout, opening a gap under the widget; zoom scales the layout box
+   with the pixels. A CONTAINER query, NOT a media query: the trigger is the
+   room the widget has, and a two-column layout gives it a narrow column on a
+   wide screen. 0.75 rather than an exact fit, so the rule never passes by
+   rounding. Where zoom is unsupported the widget renders at 300px — the old
+   behaviour, not a worse one. */
+@layer components {
+  .turnstile-fit {
+    container-type: inline-size;
+  }
+
+  @container (width < 300px) {
+    .turnstile-fit .cf-turnstile {
+      zoom: 0.75;
     }
   }
 }

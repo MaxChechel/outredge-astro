@@ -25,6 +25,12 @@ export const SITE = {
   /**
    * PROJECT: replace. The canonical production origin, no trailing slash.
    *
+   * THE HOST THAT ANSWERS 200, not the one that redirects. If the apex 301s to
+   * `www` (or the reverse), this names the host it lands on: every canonical,
+   * og:url, sitemap <loc>, llms.txt link and JSON-LD URL is built from it, and
+   * the first project on this system pointed all of them at a redirect. Check
+   * with `curl -sI <origin>/` — a 200, not a 301.
+   *
    * This is the single source of truth for it. `astro.config.mjs` imports this
    * rather than repeating the URL, so a build cannot disagree with the sitemap
    * about where the site lives.

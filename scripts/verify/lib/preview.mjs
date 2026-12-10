@@ -52,7 +52,8 @@ const stopOwnDaemon = () => {
 };
 
 /**
- * @returns {Promise<{ base: string, stop: () => void }>}
+ * Serve the build in `dist` on `port`, proven to be that build.
+ * @returns {Promise<{ base: string, stop: () => void, bytes: number }>}
  */
 export async function startPreview({ port = 4321, dist = 'dist' } = {}) {
   const base = `http://localhost:${port}`;
@@ -70,7 +71,11 @@ export async function startPreview({ port = 4321, dist = 'dist' } = {}) {
     );
   }
 
-  const child = spawn('npx', ['astro', 'preview', '--port', String(port)], { stdio: 'ignore' });
+  /* `--outDir` makes the server serve the build this was asked for. Without it
+     `astro preview` serves dist/ whatever `dist` says, and the parameter only
+     steered the comparison below — which then stopped the run, correctly, but
+     a helper that names one build and serves another is a trap of its own. */
+  const child = spawn('npx', ['astro', 'preview', '--port', String(port), '--outDir', dist], { stdio: 'ignore' });
 
   let stopped = false;
   const stop = () => {

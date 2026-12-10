@@ -17,6 +17,14 @@
 // compares it byte-for-byte with the file the build just wrote. If they differ,
 // something else is on that port and the run stops rather than reporting a
 // confident pass over a stranger's site.
+//
+// A SCRIPT WRITTEN OUTSIDE THE HARNESS DOES NOT INHERIT THIS. A one-off
+// measurement that starts its own `astro preview` while one is running gets
+// "Preview server already running", exit 0, and then every port it asks for
+// serves nothing — while `curl -sf` still succeeds, because an empty 200 is a
+// success. Measurements have come back clean over nothing that way: an empty
+// geometry object, a contrast table with no rows. Use lib/preview.mjs, or count
+// a known string in the response against the same count in dist/ first.
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

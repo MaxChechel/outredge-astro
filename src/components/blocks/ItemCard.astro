@@ -44,6 +44,10 @@ const { item, sizes, headingLevel = 'h3', class: className } = Astro.props as Pr
     className,
   ]}
 >
+  {/* `class` goes on the article, never down to this img. A sizing utility
+      passed to an img that already wears `w-full` loses on stylesheet order,
+      and in a grid an `h-full` resolves against the row and overrides
+      aspect-ratio. To size the picture, size the card or a wrapper. */}
   <img
     src={item.image.src}
     srcset={item.image.srcset}

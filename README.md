@@ -56,12 +56,14 @@ real output:
 | `astro check` | zero type errors, zero warnings |
 | contrast matrix | every text token on every background in every theme clears 4.5:1, computed **from the built CSS**; control boundaries clear 3:1 |
 | dead classes | every class that reaches the browser resolves to a rule, matching built HTML against built CSS. A class that styles nothing fails the run |
+| unused rules | the other direction: every class the built CSS targets is used by some shipped build's markup or set by a shipped script. The scanner reads comments as text, so naming a utility in prose ships its rule; the residue that existed when the check was written is declared by exact name |
 | JS census | every script in `dist` is named, justified and inside its gzipped budget. An undeclared one fails the run |
 | overflow + structure | no horizontal overflow at 320/360/390/430/768/1024/1440, exactly one `h1` and it is the first heading, zero heading skips, every image with dimensions and a non-null alt |
 | keyboard | real Tab presses: every enabled control reachable, every focus visible, no ARIA impostors |
 | reveal contract | every scroll-reveal group: visible with scripting off, visible under reduced motion, revealed by the head failsafe when the module throws, and arriving when scrolled to |
 | axe-core | wcag2a/aa, 21a/aa, 22aa and best-practice, at 390 and 1440, zero violations |
-| build contracts | rules the compiler cannot enforce, asserted against the built HTML and source: a form with no configured endpoint ships disabled, `as` is reserved for Section, a production build emits no styleguide route, every build ships a noindexed `404.html`, `PAGES` covers every static page and every dynamic route family the build emits, and the reveal module runs before DOMContentLoaded on every page that reveals |
+| Turnstile fit | on the configured build, the live widget renders and its frame stays inside its column at every width — measured in pixels, because the frame is in a closed shadow root the DOM cannot see into. **Needs the network** |
+| build contracts | rules the compiler cannot enforce, asserted against the built HTML and source: a form with no configured endpoint ships disabled, `as` is reserved for Section, a production build emits no styleguide route, every build ships a noindexed `404.html`, `llms.txt` is well-formed and links only built, indexable pages on the canonical origin, `PAGES` covers every static page and every dynamic route family the build emits, and the reveal module runs before DOMContentLoaded on every page that reveals |
 
 **Every check reports its own executed count, and a check reporting zero fails
 the run even with zero failures.** A verification that cannot say how much it
@@ -133,8 +135,10 @@ rm -rf .git && git init
 **Edit `src/consts.ts` first, before anything else.** It holds everything that is
 true about the site rather than about the system — name, description, canonical
 origin, locale, noindexed routes — and `BaseLayout`, `src/lib/urls.ts`,
-`robots.txt`, `sitemap.xml` and `astro.config.mjs` all read it. One file, so a
-staging origin cannot survive into a production canonical tag.
+`robots.txt`, `sitemap.xml`, `llms.txt` and `astro.config.mjs` all read it. One
+file, so a staging origin cannot survive into a production canonical tag. The
+origin is **the host that answers 200**: if the apex redirects to `www`, it is
+`www`.
 
 Then set `name` in `package.json`.
 
@@ -211,6 +215,10 @@ and delete `items` once nothing references it.
   file.
 - `.strict()` everywhere. An unknown frontmatter key is a typo or a half-finished
   rename, and either way it should fail the build.
+- **Type the adapter with the schema's own inferred type**, never
+  `CollectionEntry`: its `data` is `any` here, so an annotation with it checks
+  nothing. Name each schema, export `z.infer<…>` beside it (`ItemData`), and read
+  `data` through that — `content.config.ts` and `items.ts` show it.
 
 ### 7. Build the pages
 
@@ -222,6 +230,10 @@ of those do not compile, which is deliberate.
 Add every new page to `PAGES` in `scripts/verify/lib/cdp.mjs`. **A page that is
 not in that list is a page nothing verifies** — and the build contracts fail
 until it is (for a dynamic route, one page per shape it renders).
+
+A new page joins `sitemap.xml` and `llms.txt` by existing — both read one route
+list, `src/lib/routes.ts`. Its name in `llms.txt` is its label in the nav or the
+footer; a page in neither is named by its path.
 
 The first section on a page takes `spaceTop="nav"`. Scroll reveal is opt-in per
 Section (`reveal`), never on the first section, and its direct children are what
@@ -262,6 +274,12 @@ npm run verify
 Then Lighthouse mobile on the homepage and the heaviest page, behind real host
 config. **100/100/100/100 is the bar**, and the numbers get recorded.
 
+**Look at every image asset, full size, before launch.** A design export can
+bake the design file's placeholder frame — a dashed stroke — into the pixels,
+and on the page it reads as a CSS hairline. No check catches it: a detector
+would be a heuristic over photographs, and false positives are certain. This is
+a person's job.
+
 ---
 
 ## Repo map
@@ -271,6 +289,8 @@ ARCHITECTURE.md          the rules. Law.
 AGENTS.md                the agent operating contract (CLAUDE.md symlinks to it)
 src/consts.ts            site identity — the first file a new project edits
 WORKLOG.md               append-only: decisions, reasoning, bugs with root cause
+TRAPS.md                 traps with no code to sit beside, and where every
+                         other one lives
 .nvmrc                   the Node major (24); CI reads it
 .github/workflows/       verify.yml — `npm run verify` on a clean checkout
 src/styles/global.css    the single source of truth for every token.
@@ -288,10 +308,14 @@ src/components/
   mdx/                   Figure, Clip, Lede — content vocabulary, MDX only
   shells/                BaseLayout, Nav, Footer
 src/scripts/             one vanilla module per behaviour, loaded once per page
-src/lib/                 urls, media, and the collection adapters
+src/lib/                 urls, media, routes (the one page list the sitemap
+                         and llms.txt read), and the collection adapters
 src/content.config.ts    collections. CMS-shaped from the first commit.
 src/pages/
   404.astro              what makes an unknown URL answer 404 on Pages. Keep it.
+  sitemap.xml.ts,        generated from consts and src/lib/routes.ts —
+  llms.txt.ts,           never written out
+  robots.txt.ts
   _styleguide.astro      env-gated: injected in dev and with INCLUDE_STYLEGUIDE=1,
                          emitted by no production build
 functions/api/           Cloudflare Pages Functions
