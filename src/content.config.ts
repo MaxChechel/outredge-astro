@@ -3,7 +3,7 @@ import { file, glob } from 'astro/loaders';
 /* Imported from zod directly: astro:content's `z` re-export is deprecated as of
    Astro 7, and a deprecated import is a migration someone else has to do later. */
 import { z } from 'zod';
-import { action, LENGTH_CAPS, section, type SectionType } from './schema/sections';
+import { action, LENGTH_CAPS, picture, section, type SectionType } from './schema/sections';
 
 /**
  * Content collections (§5).
@@ -89,7 +89,7 @@ const items = defineCollection({
    ========================================================================== */
 
 /** The built-in pages, each drawn by its own file in src/pages/. */
-const ROUTES = ['home', 'contact', '404'] as const;
+const ROUTES = ['home', 'contact', '404', 'posts'] as const;
 
 /**
  * URLs a new page may not take, because the system already answers them: the
@@ -103,6 +103,7 @@ export const RESERVED_SLUGS = [
   'contact',
   '404',
   'styleguide',
+  'posts',
   'api',
   'robots.txt',
   'sitemap.xml',
@@ -120,6 +121,7 @@ const SECTIONS_BY_ROUTE: Record<(typeof ROUTES)[number], readonly SectionType[]>
   home: ['items', 'cta'],
   contact: [],
   '404': [],
+  posts: ['cta'],
 };
 const NEW_PAGE_SECTIONS: readonly SectionType[] = [
   'items',
@@ -163,7 +165,7 @@ const pageSchema = ({ image }: SchemaContext) =>
       heading: z.string(),
       /** The paragraph beside or under the H1. */
       lede: z.string().optional(),
-      /** Buttons under the heading, in order: the first is the primary one. At most two. */
+      /** Actions under the heading, in order: the first button is the primary one. At most two. */
       actions: z.array(action).max(2).default([]),
       /**
        * The picture shown when the page is shared. Cropped to 1200 × 630, so it
@@ -250,6 +252,64 @@ const pages = defineCollection({
   schema: pageSchema,
 });
 
+/**
+ * POSTS: articles, one file each in src/content/posts/, listed newest first on
+ * /posts and drawn at /posts/<slug> (src/lib/posts.ts, the only reader).
+ *
+ * Only .md, like pages: the body is plain Markdown, checked against the same
+ * closed prose vocabulary as a page body (src/lib/site.ts, PROSE_TAGS).
+ */
+const postSchema = ({ image }: SchemaContext) =>
+  z
+    .object({
+      /**
+       * The post's URL: /posts/<slug>. Lower case, words joined by hyphens.
+       * Changing it on a live post changes its URL: add a redirect from the
+       * old one (src/content/redirects.yaml) in the same change.
+       */
+      slug: z
+        .string()
+        .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'slug: lower case letters, digits and single hyphens, e.g. "spring-update".'),
+      /** The post's headline: its H1, its line in the list, and the browser tab. */
+      title: z.string(),
+      /** The snippet under the headline in a search result, and under the title in the list: 50 to 160 characters. */
+      description: z.string(),
+      /** The day it was published, written YYYY-MM-DD. The list is ordered by it. */
+      date: z.coerce.date(),
+      /** The day it last changed in substance, YYYY-MM-DD. Leave out until it has. */
+      updated: z.coerce.date().optional(),
+      /** A picture at the top of the post. src/assets/posts/; alt text required. Leave out for none. */
+      cover: picture(image).optional(),
+    })
+    .strict()
+    .superRefine((post, ctx) => {
+      const { length } = post.description;
+      if (length < DESCRIPTION.min || length > DESCRIPTION.max) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['description'],
+          message:
+            `post "${post.slug}": description is ${length} characters; write ${DESCRIPTION.min} to ${DESCRIPTION.max}. ` +
+            (length < DESCRIPTION.min ? 'Shorter is not useful in a search result.' : 'Search results cut it off mid-sentence.'),
+        });
+      }
+      if (post.updated && post.updated < post.date) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['updated'],
+          message: `post "${post.slug}": updated is before date. A post cannot change before it was published.`,
+        });
+      }
+    });
+
+/** What a post entry's `data` really is (see the note above `itemSchema`). */
+export type PostData = z.infer<ReturnType<typeof postSchema>>;
+
+const posts = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/posts', generateId: idFromPath }),
+  schema: postSchema,
+});
+
 /** A link in a hand-made menu. A path on this site is checked against the build. */
 const menuLink = z
   .object({
@@ -277,6 +337,8 @@ const siteSchema = z
         menu: z.string(),
         /** The button at the end of the header that goes to the contact page. */
         contact: z.string(),
+        /** Before a post's last-changed date: "Updated". */
+        updated: z.string(),
       })
       .strict(),
     /** The header's menu, in order. */
@@ -328,4 +390,4 @@ const redirects = defineCollection({
   schema: redirectSchema,
 });
 
-export const collections = { items, pages, site, redirects };
+export const collections = { items, pages, posts, site, redirects };

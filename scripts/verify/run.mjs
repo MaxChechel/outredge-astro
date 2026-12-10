@@ -19,6 +19,7 @@ import { contrast } from './contrast.mjs';
 import { contracts } from './contracts.mjs';
 import { jsCensus } from './js-census.mjs';
 import { utilities, unusedRules } from './utilities.mjs';
+import { arbitrary } from './arbitrary.mjs';
 import { sweep } from './sweep.mjs';
 import { axe } from './axe.mjs';
 import { keyboard } from './keyboard.mjs';
@@ -109,6 +110,7 @@ try {
   results.push(contrast());
   results.push(utilities());
   results.push(unusedRules());
+  results.push(arbitrary());
   results.push(jsCensus());
   process.stdout.write(dim('  build contracts…             \r'));
   results.push(contracts());

@@ -377,13 +377,16 @@ whether it paints.
 Composed pieces, still context-free:
 
 `SectionHeader` (eyebrow + heading + lede — the editorial slot, rendered at
-`--text-large`; heading level as prop),
+`--text-large`; heading level as prop), `Actions` (a section's actions in a
+row, each a `Button` or a `TextLink` by its `style`; the first button written
+is the primary, so a row of links has none),
 `Faq`/accordion (native `<details>` first), `CtaBanner`, `LogoStrip` (label + row
 of `ClientLogo` marks), `Split` (words beside a picture; the words first in the
 document whichever side the picture is drawn), `FeatureGrid` (titled points
 separated by a rule, not boxed), `CardGrid` (cards written on the page — an
 instantiation of the card pattern below), `Stats` (a description list of
-figures) and `Quote` (`figure` + `blockquote` + `figcaption`).
+figures), `Quote` (`figure` + `blockquote` + `figcaption`) and `PostList`
+(the posts, newest first: each title a link, its date and its description).
 
 **Card is a pattern, not a component.** There is no generic `Card` shell and no
 card *family* in the base kit. The recipe is:
@@ -454,8 +457,17 @@ Block rules:
   How to see it by hand: pass a bogus prop and read the message. `IntrinsicAttributes
   & Props` means the type is intact; a bare `IntrinsicAttributes`, or no error at
   all, means it is gone.
-- Used 3+ times with identical meaning → becomes a block. No arbitrary values
-  (`p-[13px]`) without a justifying comment; twice = new token.
+- Used 3+ times with identical meaning → becomes a block.
+- **No arbitrary value without a declaration; twice = new token.** Every
+  arbitrary utility that compiles (`max-h-[80svh]`, `[mask-type:alpha]`,
+  `max-[600px]:`) is listed in `ARBITRARY_BY_DESIGN`
+  (`scripts/verify/arbitrary.mjs`) with a reason a reviewer can disagree with.
+  The justifying comment is the declaration, and the harness reads it. One
+  that reads a token kept out of `@theme` — `max-w-(--container-narrow)`,
+  `text-[length:var(--text-h1)]` — is a **leak**, never declarable: it
+  rebuilds the utility 2.1.1 removed on purpose, and with it what 4.4
+  forbids. Token placement closes the generated utilities; this closes the
+  ones written out in full.
 
 ### 4.3 Shells
 `BaseLayout` (head, fonts, skip link → real `#main`, canonical/og normalized in
@@ -692,6 +704,10 @@ missing required slot **fails the build**.
   source as text, so a utility named in a comment ships its rule; residue that
   cannot be avoided is declared by exact name, and a declaration that stops
   being needed fails as stale.
+- **Arbitrary values are declared, used once, and never leak** (4.2), read
+  from the built CSS: what compiled, not what someone typed. Undeclared,
+  used twice, reading a token outside `@theme`, or declared and no longer
+  compiled — each fails by name.
 - **Token contrast matrix** — the contrast ratio of every text token on every
   background token in every theme (currently 3 × 3 × 2 = 18 pairs), computed
   **from the built CSS custom property values**. Any pair below 4.5:1 fails the
@@ -882,8 +898,8 @@ check means being able to show what it ran.
   - **Astro + Sanity via Content Layer loaders**, for a client who needs a
     visual editor — which is exactly why 5 requires CMS-shaped collections from
     the first commit: moving a project onto that tier is a loader swap, not a
-    rewrite. *(Keystatic over the same files remains an alternative, and is
-    unproven; a first client who needs it would have to validate it.)*
+    rewrite. *(Keystatic over the same files was tested and is not in the
+    system — see Open rulings, 2.)*
 
   Edge Builder (Next.js + Sanity) remains the heavier tier. This system is the
   performance-first, code-owned one.
@@ -987,8 +1003,8 @@ scripts, section types or schemas.
   an agent in it is told not to read this document.
 - **The editing surface is content files.** Pages (`src/content/pages/`: a
   built-in `route` or a new `slug`, a hero, an ordered list of typed sections),
-  shared labels and menus (`site/site.md`), items, redirects, and pictures in
-  named folders. Everything else is a developer change.
+  shared labels and menus (`site/site.md`), items, posts, redirects, and
+  pictures in named folders. Everything else is a developer change.
 - **MDX is code.** An MDX entry can import any component, so the collections
   an editor works in load `.md` only; MDX collections are developer-owned.
 - **Sections are a closed vocabulary, base + project.** `src/schema/sections.ts`
@@ -999,12 +1015,26 @@ scripts, section types or schemas.
   switches over the union, exhaustively: a type with no branch fails
   `astro check`. Each built-in page lists the types it may use; a new type is a
   developer change, never an approximation with the wrong one.
+- **Layout choices are small enums over existing tokens, never values.** A
+  section's band takes `theme: light | dark` (Section's own `theme`); an
+  action takes `style: button | link`. Each choice maps to classes the system
+  already has, so an editor gets the flexibility clients ask for with nothing
+  that can drift off the scale. `space` per section was considered and not
+  built: Section's rhythm is the page grammar's (4.4), and no content has
+  needed it.
 - **Long-form text is the page's Markdown body**, drawn where its one `prose`
   section stands, and checked against a closed list of tags and attributes
   (`PROSE_TAGS`, src/lib/site.ts): Markdown passes HTML through, and the list is
   what keeps a body from carrying an `<iframe>`, an inline style or a second
   `h1`. A body with no `prose` section, or the reverse, fails the build rather
   than dropping text.
+- **Posts are a collection with pages.** One Markdown file per post:
+  `/posts/<slug>` for each, and `/posts` lists them newest first. A post is a
+  title, a description (50–160), a date, an optional `updated` (never before
+  `date`), an optional cover, and a body under the same prose vocabulary as a
+  page's. The list page is a built-in page with its own entry (`route: posts`),
+  so its words are content too. A post's slug is a URL like a page's: renamed
+  or removed, it carries a redirect.
 - **A page is a file.** A `slug` entry becomes `/<slug>` with no code change:
   built by `[slug].astro`, in the sitemap and `llms.txt`, swept by every
   rendered check. Reserved slugs (the system's routes and root files) and
@@ -1029,8 +1059,17 @@ scripts, section types or schemas.
 
 1. Slider/carousel policy — hand-rolled scroll-snap vs Lumos for Astro's,
    adapted.
-2. Keystatic tier — unproven; a self-serve client would have to validate it
-   against the sanctioned Sanity path (11).
+2. Keystatic tier — **tested, not adopted** (template WORKLOG, 2026-12-10).
+   `@keystatic/astro` 6 runs on Astro 7 as a dev-only integration, and
+   Keystatic writes posts and items that pass the schema. But it cannot
+   write a page's sections or the nav (its `blocks` and `conditional` fields
+   store `{discriminant, value}`). It refuses to open an entry with a key its
+   config does not declare. And its image fields own the file layout: a
+   picture outside `<directory>/<slug>/` reads as empty, so a save either
+   drops it or is blocked, and a save moves it to `<slug>/<field>.<ext>`.
+   Adopting it means that layout for every picture in the project, plus the
+   scope check and skills to match. The first client who needs a visual
+   editor decides between that and the Sanity path (11).
 3. Modal/dialog — native `<dialog>` first when needed.
 4. Breakout width — not in the system; first project that designs one adds it as
    a Section `width` value (4.4).

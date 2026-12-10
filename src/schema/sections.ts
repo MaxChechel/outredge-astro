@@ -30,16 +30,37 @@ type ImageFn = () => z.ZodType<ImageMetadata>;
  */
 
 /**
- * A link a section shows as a button: a label and where it goes. A path on this
- * site starts with "/"; every one is checked against the build (contract
- * `internal links resolve`).
+ * A link: its words and where it goes. A path on this site starts with "/";
+ * every one is checked against the build (contract `internal links resolve`).
+ */
+const linkFields = {
+  label: z.string(),
+  href: z.string().regex(/^(\/|https?:\/\/|mailto:)/, 'href: start with "/" for a page on this site, or a full https:// URL.'),
+};
+export const link = z.object(linkFields).strict();
+
+/**
+ * One of a section's actions: a link drawn as a button (the default) or as a
+ * text link. The first BUTTON written is the primary one; later buttons are
+ * quieter. `style: link` suits the second, lighter option ("Read the guide").
  */
 export const action = z
   .object({
-    label: z.string(),
-    href: z.string().regex(/^(\/|https?:\/\/|mailto:)/, 'href: start with "/" for a page on this site, or a full https:// URL.'),
+    ...linkFields,
+    /** `button` (the default) or `link`, a text link beside the buttons. */
+    style: z.enum(['button', 'link']).default('button'),
   })
   .strict();
+
+/**
+ * How a section's band is coloured. Leave it out and the band follows the page
+ * (light). `dark` draws the whole band dark, text and buttons included; use it
+ * to set one section apart, not on every other one. The CTA has its own
+ * `theme`, which colours the panel inside the band instead.
+ */
+const band = {
+  theme: z.enum(['light', 'dark']).optional(),
+};
 
 /** The heading a section opens with. */
 const header = {
@@ -56,13 +77,14 @@ const header = {
  * path is relative to the page entry: `../../assets/pages/<file>`. `alt` is
  * required: describe what is IN the picture, specifically, in a sentence.
  */
-const picture = (image: ImageFn) =>
+export const picture = (image: ImageFn) =>
   z.object({ src: image(), alt: z.string().min(1, 'describe what is in the picture, in a sentence.') }).strict();
 
 /** Every item in the items collection, as cards, in their `order`. */
 const itemsSection = z
   .object({
     type: z.literal('items'),
+    ...band,
     ...header,
   })
   .strict();
@@ -71,6 +93,7 @@ const itemsSection = z
 const faqSection = z
   .object({
     type: z.literal('faq'),
+    ...band,
     ...header,
     items: z
       .array(z.object({ question: z.string(), answer: z.array(z.string()).min(1) }).strict())
@@ -91,9 +114,9 @@ const ctaSection = z
     heading: z.string(),
     /** One line under the heading. */
     body: z.string().optional(),
-    /** The first is the primary button. Links to routes this build lacks are dropped. */
     /** `dark` draws the band as a dark island; `light` keeps the page's ground. */
     theme: z.enum(['light', 'dark']).default('dark'),
+    /** The first button is the primary one. Links to routes this build lacks are dropped. */
     actions: z.array(action).min(1).max(2),
   })
   .strict();
@@ -106,6 +129,7 @@ const ctaSection = z
 const logosSection = z
   .object({
     type: z.literal('logos'),
+    ...band,
     /** The small caption shown above the row, saying what it is: "Clients we have worked with". */
     label: z.string(),
     logos: z.array(z.object({ name: z.string(), slug: z.string() }).strict()).min(1),
@@ -127,6 +151,7 @@ const logosSection = z
 const proseSection = z
   .object({
     type: z.literal('prose'),
+    ...band,
     ...header,
     heading: z.string().optional(),
   })
@@ -141,10 +166,11 @@ const splitSection = (image: ImageFn) =>
   z
     .object({
       type: z.literal('split'),
+      ...band,
       ...header,
       /** The paragraphs beside the picture, one string each. */
       body: z.array(z.string()).min(1),
-      /** Up to two buttons under the text. The first is the primary one. */
+      /** Up to two actions under the text. The first button is the primary one. */
       actions: z.array(action).max(2).default([]),
       image: picture(image),
       imageSide: z.enum(['start', 'end']).default('end'),
@@ -158,6 +184,7 @@ const splitSection = (image: ImageFn) =>
 const featuresSection = z
   .object({
     type: z.literal('features'),
+    ...band,
     ...header,
     features: z.array(z.object({ title: z.string(), body: z.string() }).strict()).min(1),
   })
@@ -171,6 +198,7 @@ const cardsSection = (image: ImageFn) =>
   z
     .object({
       type: z.literal('cards'),
+      ...band,
       ...header,
       cards: z
         .array(
@@ -180,7 +208,7 @@ const cardsSection = (image: ImageFn) =>
               body: z.string(),
               image: picture(image).optional(),
               /** A link at the foot of the card: its words and where it goes. */
-              link: action.optional(),
+              link: link.optional(),
             })
             .strict(),
         )
@@ -197,6 +225,7 @@ const statsSection = (caps: typeof LENGTH_CAPS) =>
   z
     .object({
       type: z.literal('stats'),
+      ...band,
       ...header,
       heading: z.string().optional(),
       stats: z
@@ -226,6 +255,7 @@ const quoteSection = (caps: typeof LENGTH_CAPS) =>
   z
     .object({
       type: z.literal('quote'),
+      ...band,
       quote: z
         .string()
         .max(caps.quote, `the layout is drawn for at most ${caps.quote} characters (LENGTH_CAPS in src/schema/sections.ts).`),

@@ -1,0 +1,39 @@
+---
+import TextLink from '../atoms/TextLink.astro';
+import { formatDay, type PostView } from '../../lib/posts';
+import { SITE } from '../../lib/site';
+
+/**
+ * The posts, newest first (§4.2): each a date, a linked title and its
+ * description, under a rule. No boxes and no pictures — a list a reader scans
+ * by headline. The covers belong to the posts themselves.
+ *
+ * Renders nothing for an empty list.
+ */
+interface Props {
+  posts: readonly Pick<PostView, 'path' | 'title' | 'description' | 'date'>[];
+}
+
+const { posts } = Astro.props as Props;
+---
+
+{
+  posts.length > 0 && (
+    <ul class="list-bare flex flex-col">
+      {posts.map((p) => {
+        const day = formatDay(p.date, SITE.locale);
+        return (
+          <li class="border-line gap-xs py-lg flex flex-col border-t">
+            <p class="text-caption text-tertiary">
+              <time datetime={day.iso}>{day.text}</time>
+            </p>
+            <h2 class="text-h4">
+              <TextLink href={p.path}>{p.title}</TextLink>
+            </h2>
+            <p class="text-body text-secondary measure">{p.description}</p>
+          </li>
+        );
+      })}
+    </ul>
+  )
+}

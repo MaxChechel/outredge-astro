@@ -19,7 +19,7 @@ type PageEntry = Omit<CollectionEntry<'pages'>, 'data'> & { data: PageData };
 type Route = NonNullable<PageData['route']>;
 
 /** Where each built-in page lives. */
-const ROUTE_PATHS: Record<Route, string> = { home: '/', contact: '/contact', '404': '/404' };
+const ROUTE_PATHS: Record<Route, string> = { home: '/', contact: '/contact', '404': '/404', posts: '/posts' };
 
 /** A link drawn as a button. `external` when it leaves this site. */
 export interface LinkView {
@@ -41,12 +41,17 @@ export interface PictureView {
   alt: string;
 }
 
-/** A button: `primary` for the first one written, `secondary` after it. */
+/**
+ * An action: a button, or a text link (`style`). A button is `primary` when it
+ * is the first action written, `secondary` after it.
+ */
 export interface ActionView extends LinkView {
+  style: 'button' | 'link';
   variant: 'primary' | 'secondary';
 }
 
-export type SectionView =
+/** Every section but the CTA can set its band's theme (src/schema/sections.ts, `band`). */
+export type SectionView = (
   | { type: 'items'; eyebrow?: string; heading: string; lede?: string; items: ItemView[] }
   | { type: 'faq'; eyebrow?: string; heading: string; lede?: string; items: { question: string; answer: string[] }[] }
   | {
@@ -55,8 +60,7 @@ export type SectionView =
       heading: string;
       body?: string;
       theme: 'light' | 'dark';
-      primary?: LinkView;
-      secondary?: LinkView;
+      actions: ActionView[];
     }
   | { type: 'logos'; label: string; logos: { name: string; slug: string }[] }
   | { type: 'prose'; eyebrow?: string; heading?: string; lede?: string; html: string }
@@ -79,7 +83,8 @@ export type SectionView =
       cards: { title: string; body: string; image?: PictureView; link?: LinkView }[];
     }
   | { type: 'stats'; eyebrow?: string; heading?: string; lede?: string; stats: { value: string; label: string }[] }
-  | { type: 'quote'; quote: string; attribution: string; source?: string };
+  | { type: 'quote'; quote: string; attribution: string; source?: string }
+) & { theme?: 'light' | 'dark' };
 
 export interface PageView {
   path: string;
@@ -121,23 +126,28 @@ async function pageEntries(): Promise<PageEntry[]> {
 }
 
 /**
- * Buttons as written, minus any to a route this build does not emit (the
- * styleguide outside dev and styleguide builds). The variant follows the
- * position AS WRITTEN, so dropping the first button does not promote the
- * second: what an editor wrote as the quiet option stays quiet.
+ * Actions as written, minus any to a route this build does not emit (the
+ * styleguide outside dev and styleguide builds). The primary button is the
+ * first BUTTON as written, so dropping it does not promote the next one: what
+ * an editor wrote as the quiet option stays quiet. A text link has no variant
+ * to speak of; it carries `secondary` and the renderer ignores it.
  */
 const toLink = (a: { label: string; href: string }): LinkView => ({ ...a, external: /^https?:\/\//.test(a.href) });
-const toActions = (actions: readonly { label: string; href: string }[]): ActionView[] =>
-  actions.flatMap((a, i) =>
-    routed(a) ? [{ ...toLink(a), variant: i === 0 ? ('primary' as const) : ('secondary' as const) }] : [],
+const toActions = (actions: readonly { label: string; href: string; style: 'button' | 'link' }[]): ActionView[] => {
+  const firstButton = actions.findIndex((a) => a.style === 'button');
+  return actions.flatMap((a, i) =>
+    routed(a)
+      ? [{ ...toLink(a), style: a.style, variant: i === firstButton ? ('primary' as const) : ('secondary' as const) }]
+      : [],
   );
+};
 
 /**
  * A picture's candidates, clamped to the source's REAL width: Astro will not
  * upscale, but `getImage()` still reports the width asked for, so an unclamped
  * candidate names a file smaller than it claims (src/lib/items.ts, same rule).
  */
-async function toPicture(p: { src: ImageMetadata; alt: string }, widths: readonly number[]): Promise<PictureView> {
+export async function toPicture(p: { src: ImageMetadata; alt: string }, widths: readonly number[]): Promise<PictureView> {
   const candidates = widths.filter((w) => w < p.src.width);
   candidates.push(Math.min(Math.max(...widths), p.src.width));
   const fallback = candidates[Math.floor((candidates.length - 1) / 2)];
@@ -180,26 +190,36 @@ const PROSE_TAGS: Record<string, readonly string[]> = {
   br: [],
 };
 
-function proseHtml(entry: PageEntry): string {
-  const where = entry.data.route ?? entry.data.slug;
-  const html = entry.rendered?.html ?? '';
+/**
+ * A rendered Markdown body, held to PROSE_TAGS. `where` names the entry in the
+ * error ("pages: \"pricing\"", "posts: \"spring-update\""); `picture` says
+ * where a picture goes instead, for that collection.
+ */
+export function checkedProse(where: string, html: string, picture: string): string {
   for (const m of html.matchAll(/<([a-zA-Z][\w-]*)((?:\s+[^\s=>]+(?:="[^"]*")?)*)\s*\/?>/g)) {
     const [, tag, attrs] = m;
     const allowed = PROSE_TAGS[tag.toLowerCase()];
     if (!allowed) {
       throw new Error(
-        `pages: "${where}" body has a <${tag}>. A page body is plain Markdown — paragraphs, ## and ### subheadings, ` +
-          'lists, links, bold, italic, quotes, inline code. A picture goes in a `split` or `cards` section; anything else needs a developer.',
+        `${where} body has a <${tag}>. A body is plain Markdown — paragraphs, ## and ### subheadings, ` +
+          `lists, links, bold, italic, quotes, inline code. ${picture}; anything else needs a developer.`,
       );
     }
     for (const [, name] of attrs.matchAll(/\s+([^\s=>]+)/g)) {
       if (!allowed.includes(name)) {
-        throw new Error(`pages: "${where}" body has a <${tag} ${name}=…>. HTML attributes are not part of a page body: write plain Markdown.`);
+        throw new Error(`${where} body has a <${tag} ${name}=…>. HTML attributes are not part of a body: write plain Markdown.`);
       }
     }
   }
   return html;
 }
+
+const proseHtml = (entry: PageEntry): string =>
+  checkedProse(
+    `pages: "${entry.data.route ?? entry.data.slug}"`,
+    entry.rendered?.html ?? '',
+    'A picture goes in a `split` or `cards` section',
+  );
 
 async function toSection(s: SectionInput, entry: PageEntry): Promise<SectionView> {
   switch (s.type) {
@@ -208,8 +228,7 @@ async function toSection(s: SectionInput, entry: PageEntry): Promise<SectionView
     case 'faq':
       return s;
     case 'cta': {
-      const [primary, secondary] = s.actions.filter(routed).map(toLink);
-      return { type: 'cta', eyebrow: s.eyebrow, heading: s.heading, body: s.body, theme: s.theme, primary, secondary };
+      return { type: 'cta', eyebrow: s.eyebrow, heading: s.heading, body: s.body, theme: s.theme, actions: toActions(s.actions) };
     }
     case 'logos':
       return s;

@@ -33,7 +33,7 @@ import { spawnSync } from 'node:child_process';
  *
  * PROJECT: a new picture folder that content points at is added to PICTURES.
  */
-const PICTURES = ['items', 'clients', 'pages'];
+const PICTURES = ['items', 'clients', 'pages', 'posts'];
 const RULES = [
   {
     match: /^src\/content\/.*\.mdx$/,

@@ -16,7 +16,8 @@ description: Replace a picture on the site, or add one where a field is empty, a
    - the `image` of a `split` section or of a card in a `cards` section (each
      `src` with its own `alt`), in `src/assets/pages/`;
    - a logo in a `logos` section, named by `slug`: the file
-     `src/assets/clients/<slug>.svg`.
+     `src/assets/clients/<slug>.svg`;
+   - a post's `cover` (with its own `alt`), in `src/assets/posts/`.
 2. **Put the new file in that folder.** Use a plain, descriptive file name:
    lower case, hyphens. Any of `.avif`, `.webp`, `.jpg` or `.png` is fine as
    supplied — the build converts and resizes pictures itself, so do not convert

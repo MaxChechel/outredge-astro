@@ -1,5 +1,6 @@
 ---
-import Button from '../atoms/Button.astro';
+import Actions from './Actions.astro';
+import type { ActionView } from '../../lib/site';
 
 /**
  * Closing call to action (§4.2).
@@ -19,8 +20,8 @@ interface Props {
   body?: string;
   /** Document outline. Visual size is fixed at h2. */
   headingLevel?: 'h2' | 'h3';
-  primary?: { label: string; href: string; external?: boolean };
-  secondary?: { label: string; href: string; external?: boolean };
+  /** Buttons or text links, in order (blocks/Actions.astro). */
+  actions?: readonly ActionView[];
   /** Renders as a themed island. Omit to inherit the surrounding ground. */
   theme?: 'light' | 'dark';
   id?: string;
@@ -32,8 +33,7 @@ const {
   heading,
   body,
   headingLevel = 'h2',
-  primary,
-  secondary,
+  actions = [],
   theme,
   id,
   class: className,
@@ -41,7 +41,7 @@ const {
 
 /* SELF-SKIP (§4.2). A banner with no heading and no action is a bordered empty
    box; render nothing instead. */
-const hasContent = Boolean(heading) || Boolean(body) || Boolean(primary) || Boolean(secondary);
+const hasContent = Boolean(heading) || Boolean(body) || actions.length > 0;
 ---
 
 {hasContent && (
@@ -60,21 +60,6 @@ const hasContent = Boolean(heading) || Boolean(body) || Boolean(primary) || Bool
     {body && <p class="text-large text-secondary measure">{body}</p>}
   </div>
 
-  {
-    (primary || secondary) && (
-      <div class="gap-sm flex flex-wrap justify-center">
-        {primary && (
-          <Button href={primary.href} variant="primary" external={primary.external}>
-            {primary.label}
-          </Button>
-        )}
-        {secondary && (
-          <Button href={secondary.href} variant="secondary" external={secondary.external}>
-            {secondary.label}
-          </Button>
-        )}
-      </div>
-    )
-  }
+  <Actions actions={actions} align="center" />
 </div>
 )}

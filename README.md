@@ -57,6 +57,7 @@ real output:
 | contrast matrix | every text token on every background in every theme clears 4.5:1, computed **from the built CSS**; control boundaries clear 3:1 |
 | dead classes | every class that reaches the browser resolves to a rule, matching built HTML against built CSS. A class that styles nothing fails the run |
 | unused rules | the other direction: every class the built CSS targets is used by some shipped build's markup or set by a shipped script. The scanner reads comments as text, so naming a utility in prose ships its rule; the residue that existed when the check was written is declared by exact name |
+| arbitrary values | every arbitrary utility in the built CSS — `p-[13px]`, `max-w-(--x)`, `[mask-type:alpha]`, `max-[600px]:` — is declared with a reason in `ARBITRARY_BY_DESIGN`, used once in `src/`, and still compiled. One that reads a token kept out of `@theme` (`max-w-(--container-narrow)`) fails as a leak and cannot be declared: it rebuilds what token placement forbids |
 | JS census | every script in `dist` is named, justified and inside its gzipped budget. An undeclared one fails the run |
 | overflow + structure | no horizontal overflow at 320/360/390/430/768/1024/1440, exactly one `h1` and it is the first heading, zero heading skips, every image with dimensions and a non-null alt |
 | keyboard | real Tab presses: every enabled control reachable, every focus visible, no ARIA impostors |
@@ -144,8 +145,14 @@ tells you by name.
 
 ```bash
 git clone <this repo> client-name && cd client-name
+git rev-parse HEAD       # the template commit this project starts from
 rm -rf .git && git init
 ```
+
+**Write that commit down** in the project's first commit message and first
+WORKLOG entry ("copy of outredge-system <sha>"). It is the base every later
+template upgrade diffs from ([UPGRADING.md](UPGRADING.md)), and the history that
+would have recorded it is the `.git` you just deleted.
 
 **Edit `src/consts.ts` first, before anything else.** It holds everything that is
 true about the site rather than about the system — name, description, canonical
@@ -265,12 +272,14 @@ exists.
 Add every new page FILE to `PAGES` in `scripts/verify/lib/cdp.mjs`. **A page
 that is not in that list is a page nothing verifies** — and the build contracts
 fail until it is (for a dynamic route, one page per shape it renders). Pages
-added as content (`slug` entries, built by `src/pages/[slug].astro`) are read
-into the list automatically, and every one is swept.
+added as content (`slug` entries, built by `src/pages/[slug].astro`) and posts
+(`src/content/posts/`, built by `src/pages/posts/[slug].astro`) are read into
+the list automatically, and every one is swept.
 
 A new page joins `sitemap.xml` and `llms.txt` by existing — both read one route
 list, `src/lib/routes.ts`. Its name in `llms.txt` is its entry's `label`, else
-its label in the menus; a page in neither is named by its path. `noindex: true`
+its label in the menus; a page in neither is named by its path. Posts get their
+own `## Posts` list there, newest first, each with its description. `noindex: true`
 on an entry — or a path in `SITE.noindex` — keeps it out of all three of the
 robots tag, the sitemap and llms.txt: one rule, `isNoindexedPath`.
 
@@ -332,6 +341,11 @@ enforced by the `scope` job. Developers name Build mode explicitly. Before
 handing over, check that the `dev-change` label exists and that branch
 protection requires `scope`, `urls` and `verify`.
 
+**Fill in `EDITING.md` and give it to the client's team.** It is their guide
+to getting a change onto the site, in their words. Every
+`PROJECT: replace` in it is a name only the project knows: where they talk
+to Claude, what the items are, who the developer is.
+
 ---
 
 ## Repo map
@@ -341,9 +355,14 @@ ARCHITECTURE.md          the rules. Law.
 AGENTS.md                the agent operating contract, Build mode then Editing
                          mode (CLAUDE.md symlinks to it)
 .claude/skills/          the Editing-mode skills: update-copy, faq-edit,
-                         new-item, swap-image, new-page, rename-or-remove
+                         new-item, new-post, swap-image, new-page,
+                         rename-or-remove
 src/consts.ts            site identity — the first file a new project edits
 WORKLOG.md               append-only: decisions, reasoning, bugs with root cause
+UPGRADING.md             pulling template changes and dependency upgrades into
+                         a live project
+EDITING.md               for the client's team: how to get a change onto the
+                         site, in their words. A project fills in its names
 TRAPS.md                 traps with no code to sit beside, and where every
                          other one lives
 .nvmrc                   the Node major (24); CI reads it
@@ -362,22 +381,27 @@ src/components/
   atoms/                 Button, TextLink, FormField (text · textarea · select ·
                          checkbox · radio), Logo, ClientLogo, VisuallyHidden,
                          JsonLd
-  blocks/                SectionHeader, Faq, CtaBanner, LogoStrip, ItemCard
+  blocks/                SectionHeader, Actions, Faq, CtaBanner, LogoStrip,
+                         ItemCard, Split, FeatureGrid, CardGrid, Stats, Quote,
+                         PostList
   mdx/                   Figure, Clip, Lede — content vocabulary, MDX only
   shells/                BaseLayout, Nav, Footer
 src/scripts/             one vanilla module per behaviour, loaded once per page
 src/lib/                 urls, media, routes (the one page list the sitemap
                          and llms.txt read), and the collection adapters:
-                         items.ts, site.ts (pages, menus, the noindex rule)
+                         items.ts, site.ts (pages, menus, the noindex rule),
+                         posts.ts
 src/content.config.ts    collections. CMS-shaped from the first commit.
 src/schema/sections.ts   the section types a page is built from: base + project
 src/content/
   pages/                 every page's words: built-in routes and new pages
   site/site.md           shared labels and the menus
   items/                 the items collection (.md editable, .mdx developer-owned)
+  posts/                 one Markdown file per post, at /posts/<slug>
   redirects.yaml         old URLs → new. `{}` when there are none
 src/pages/
   [slug].astro           every page added as content
+  posts/                 index.astro (the list, newest first) and [slug].astro
   [redirects].ts         writes dist/_redirects from redirects.yaml
   404.astro              what makes an unknown URL answer 404 on Pages. Keep it.
   sitemap.xml.ts,        generated from consts and src/lib/routes.ts —
